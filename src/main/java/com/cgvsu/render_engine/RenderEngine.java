@@ -1,85 +1,82 @@
 package com.cgvsu.render_engine;
 
-import java.util.ArrayList;
-
 import com.cgvsu.math.Matrix4f;
-import com.cgvsu.math.Vector2f;
-import com.cgvsu.math.Vector3f;
+import com.cgvsu.math.Vector4f;
 import com.cgvsu.model.Model;
 import com.cgvsu.model.Polygon;
-
+import com.cgvsu.render_engine.TriangleRasterizer.Corner;
+import com.cgvsu.render_engine.TriangleRasterizer.Vertex;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.image.PixelFormat;
+import javafx.scene.image.WritableImage;
+import javafx.scene.paint.LinearGradient;
 
-import static com.cgvsu.render_engine.GraphicConveyor.*;
+import java.util.ArrayList;
+import java.util.List;
 
 public class RenderEngine {
+    private static final LinearGradient BACKGROUND = LinearGradient.valueOf("to bottom, #192c42, #0b1423");
+    private final TriangleRasterizer rasterizer = new TriangleRasterizer();
+    private WritableImage frame;
+    private Matrix4f viewProjection;
 
-    public static void render(
-            GraphicsContext graphicsContext,
-            Camera camera,
-            Model mesh,
-            int width,
-            int height) {
+    public void render(GraphicsContext gc, Camera camera, List<Model> meshes, int width, int height,
+                       int color) {
+        if (width <= 0 || height <= 0) return;
+        beginFrame(camera, width, height);
+        for (Model mesh : meshes) {
+            drawMesh(mesh, GraphicConveyor.rotateScaleTranslate(), color);
+        }
+        present(gc);
+    }
 
-        Matrix4f modelMatrix = rotateScaleTranslate();
-        Matrix4f viewMatrix = camera.getViewMatrix();
-        Matrix4f projectionMatrix = camera.getProjectionMatrix();
+    // Clear depth once for the whole scene, including models with different materials.
+    public void beginFrame(Camera camera, int width, int height) {
+        rasterizer.beginFrame(width, height);
+        viewProjection = camera.getProjectionMatrix().multiply(camera.getViewMatrix());
+    }
 
-        Matrix4f modelViewProjectionMatrix = projectionMatrix
-                .multiply(viewMatrix)
-                .multiply(modelMatrix);
-
-        for (Polygon polygon : mesh.polygons) {
-
-            ArrayList<Vector2f> resultPoints = new ArrayList<>();
-            boolean validPolygon = true;
-
-            for (int vertexIndex : polygon.getVertexIndices()) {
-
-                Vector3f vertex = mesh.vertices.get(vertexIndex);
-
-                try {
-                    Vector3f transformed = multiplyMatrix4ByVector3(
-                            modelViewProjectionMatrix, vertex
-                    );
-
-                    Vector2f point = vertexToPoint(
-                            transformed, width, height
-                    );
-
-                    if (!Float.isFinite(point.x)
-                            || !Float.isFinite(point.y)) {
-                        validPolygon = false;
-                        break;
-                    }
-
-                    resultPoints.add(point);
-
-                } catch (ArithmeticException exception) {
-                    validPolygon = false;
-                    break;
-                }
+    public void drawMesh(Model mesh, Matrix4f model, int color) {
+        Matrix4f transform = viewProjection.multiply(model);
+        rasterizer.setMaterial(color);
+        for (Polygon face : mesh.polygons) {
+            List<Corner> corners = new ArrayList<>(3);
+            for (int i = 0; i < 3; i++) {
+                int index = face.getVertexIndices().get(i);
+                Vector4f point = transform.multiply(new Vector4f(mesh.vertices.get(index), 1));
+                corners.add(new Corner(point, null, null));
             }
-
-            if (!validPolygon || resultPoints.size() < 2) {
-                continue;
-            }
-
-            for (int i = 0; i < resultPoints.size(); i++) {
-
-                Vector2f first = resultPoints.get(i);
-
-                Vector2f second = resultPoints.get(
-                        (i + 1) % resultPoints.size()
-                );
-
-                graphicsContext.strokeLine(
-                        first.x,
-                        first.y,
-                        second.x,
-                        second.y
-                );
+            List<Corner> clipped = TriangleRasterizer.clipNear(corners);
+            if (clipped.size() < 3) continue;
+            Vertex a = project(clipped.get(0));
+            Vertex b = project(clipped.get(1));
+            for (int i = 2; i < clipped.size(); i++) {
+                Vertex c = project(clipped.get(i));
+                rasterizer.drawTriangle(a, b, c);
+                b = c;
             }
         }
+    }
+
+    private Vertex project(Corner corner) {
+        return rasterizer.project(corner.point(), corner.uv(), corner.normal());
+    }
+
+    int[] pixels() {
+        return rasterizer.pixels();
+    }
+
+    public void present(GraphicsContext gc) {
+        int width = rasterizer.width();
+        int height = rasterizer.height();
+        if (width == 0 || height == 0) return;
+        if (frame == null || frame.getWidth() != width || frame.getHeight() != height) {
+            frame = new WritableImage(width, height);
+        }
+        frame.getPixelWriter().setPixels(0, 0, width, height, PixelFormat.getIntArgbInstance(),
+                pixels(), 0, width);
+        gc.setFill(BACKGROUND);
+        gc.fillRect(0, 0, width, height);
+        gc.drawImage(frame, 0, 0);
     }
 }

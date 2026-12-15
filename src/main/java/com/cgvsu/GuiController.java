@@ -1,120 +1,116 @@
 package com.cgvsu;
 
-import com.cgvsu.render_engine.RenderEngine;
-import com.cgvsu.render_engine.MeshProcessor;
-import com.cgvsu.objreader.ObjReaderException;
-import javafx.scene.control.Alert;
-import javafx.fxml.FXML;
-import javafx.animation.Animation;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
-import javafx.event.ActionEvent;
-import javafx.scene.canvas.Canvas;
-import javafx.scene.layout.AnchorPane;
-import javafx.stage.Stage;
-import javafx.stage.FileChooser;
-import javafx.util.Duration;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.io.IOException;
-import java.io.File;
 import com.cgvsu.math.Vector3f;
-
 import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
+import com.cgvsu.objreader.ObjReaderException;
 import com.cgvsu.render_engine.Camera;
+import com.cgvsu.render_engine.CameraManager;
+import com.cgvsu.render_engine.MeshProcessor;
+import com.cgvsu.render_engine.RenderEngine;
+import javafx.application.Platform;
+import javafx.fxml.FXML;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Label;
+import javafx.scene.layout.AnchorPane;
+import javafx.stage.FileChooser;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.List;
 
 public class GuiController {
+    @FXML private AnchorPane anchorPane;
+    @FXML private Canvas canvas;
+    @FXML private Label openHint;
 
-    final private float TRANSLATION = 0.5F;
-
-    @FXML
-    AnchorPane anchorPane;
-
-    @FXML
-    private Canvas canvas;
-
-    private Model mesh = null;
-
-    private Camera camera = new Camera(
-            new Vector3f(0, 00, 100),
-            new Vector3f(0, 0, 0),
-            1.0F, 1, 0.01F, 100);
-
-    private Timeline timeline;
+    private final CameraManager cameras = new CameraManager(defaultCamera());
+    private final RenderEngine renderer = new RenderEngine();
+    private Model mesh;
+    private boolean fitPending;
+    private boolean redrawPending;
 
     @FXML
     private void initialize() {
-        anchorPane.prefWidthProperty().addListener((ov, oldValue, newValue) -> canvas.setWidth(newValue.doubleValue()));
-        anchorPane.prefHeightProperty().addListener((ov, oldValue, newValue) -> canvas.setHeight(newValue.doubleValue()));
+        anchorPane.widthProperty().addListener(event -> requestRender());
+        anchorPane.heightProperty().addListener(event -> requestRender());
+    }
 
-        timeline = new Timeline();
-        timeline.setCycleCount(Animation.INDEFINITE);
+    // Render once after the current group of window or input events.
+    @FXML
+    private void requestRender() {
+        if (!redrawPending) {
+            redrawPending = true;
+            Platform.runLater(this::render);
+        }
+    }
 
-        KeyFrame frame = new KeyFrame(Duration.millis(15), event -> {
-            double width = canvas.getWidth();
-            double height = canvas.getHeight();
-
-            canvas.getGraphicsContext2D().clearRect(0, 0, width, height);
-            camera.setAspectRatio((float) (width / height));
-
-            if (mesh != null) {
-                RenderEngine.render(canvas.getGraphicsContext2D(), camera, mesh, (int) width, (int) height);
-            }
-        });
-
-        timeline.getKeyFrames().add(frame);
-        timeline.play();
+    private void render() {
+        redrawPending = false;
+        int width = (int) anchorPane.getWidth();
+        int height = (int) (anchorPane.getHeight() - canvas.getLayoutY());
+        if (mesh == null || width <= 0 || height <= 0) return;
+        canvas.setWidth(width);
+        canvas.setHeight(height);
+        float aspect = (float) width / height;
+        // The native file chooser can briefly leave the viewport with zero height.
+        if (fitPending) {
+            cameras.fit(mesh, aspect);
+            fitPending = false;
+        }
+        Camera camera = cameras.active();
+        camera.setAspectRatio(aspect);
+        renderer.render(canvas.getGraphicsContext2D(), camera, List.of(mesh), width, height, 0xff8ad9e2);
     }
 
     @FXML
     private void onOpenModelMenuItemClick() {
-        FileChooser fileChooser = new FileChooser();
-        fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Model (*.obj)", "*.obj"));
-        fileChooser.setTitle("Load Model");
-
-        File file = fileChooser.showOpenDialog((Stage) canvas.getScene().getWindow());
-        if (file == null) {
-            return;
-        }
-
-        Path fileName = Path.of(file.getAbsolutePath());
-
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Load Model");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Model (*.obj)", "*.obj", "*.OBJ"));
+        File file = chooser.showOpenDialog(canvas.getScene().getWindow());
+        if (file == null) return;
         try {
-            String fileContent = Files.readString(fileName);
-            mesh = MeshProcessor.prepare(ObjReader.read(fileContent));
-        } catch (IOException | ObjReaderException | IllegalArgumentException exception) {
-            new Alert(Alert.AlertType.ERROR, exception.getMessage()).showAndWait();
+            Model source = ObjReader.read(Files.readString(file.toPath()));
+            if (source.polygons.isEmpty()) throw new IllegalArgumentException("No faces found in this model.");
+            updateGeometry(source);
+            fitModel();
+        } catch (IOException | ObjReaderException | IllegalArgumentException e) {
+            new Alert(Alert.AlertType.ERROR, e.getMessage()).showAndWait();
+        } catch (AssertionError e) {
+            // With -ea, Polygon rejects short faces before the mesh validation runs.
+            new Alert(Alert.AlertType.ERROR, "Each OBJ face needs at least three vertices.").showAndWait();
         }
     }
 
-    @FXML
-    public void handleCameraForward(ActionEvent actionEvent) {
-        camera.movePosition(new Vector3f(0, 0, -TRANSLATION));
+    // After an edit, rebuild the render mesh without resetting the camera.
+    public void updateGeometry(Model source) {
+        mesh = MeshProcessor.prepare(source);
+        openHint.setVisible(mesh.polygons.isEmpty());
+        requestRender();
+    }
+
+    private static Camera defaultCamera() {
+        return new Camera(new Vector3f(0, 0, 100), new Vector3f(), 1, 1, 0.01f, 1000);
     }
 
     @FXML
-    public void handleCameraBackward(ActionEvent actionEvent) {
-        camera.movePosition(new Vector3f(0, 0, TRANSLATION));
+    private void fitModel() {
+        fitPending = true;
+        requestRender();
     }
 
-    @FXML
-    public void handleCameraLeft(ActionEvent actionEvent) {
-        camera.movePosition(new Vector3f(TRANSLATION, 0, 0));
+    private void moveCamera(float x, float y, float z) {
+        cameras.move(x, y, z);
+        requestRender();
     }
 
-    @FXML
-    public void handleCameraRight(ActionEvent actionEvent) {
-        camera.movePosition(new Vector3f(-TRANSLATION, 0, 0));
-    }
-
-    @FXML
-    public void handleCameraUp(ActionEvent actionEvent) {
-        camera.movePosition(new Vector3f(0, TRANSLATION, 0));
-    }
-
-    @FXML
-    public void handleCameraDown(ActionEvent actionEvent) {
-        camera.movePosition(new Vector3f(0, -TRANSLATION, 0));
-    }
+    @FXML private void handleCameraForward()  { moveCamera(0, 0, -1); }
+    @FXML private void handleCameraBackward() { moveCamera(0, 0, 1); }
+    @FXML private void handleCameraLeft()     { moveCamera(1, 0, 0); }
+    @FXML private void handleCameraRight()    { moveCamera(-1, 0, 0); }
+    @FXML private void handleCameraUp()       { moveCamera(0, 1, 0); }
+    @FXML private void handleCameraDown()     { moveCamera(0, -1, 0); }
 }
