@@ -1,0 +1,47 @@
+package com.cgvsu.render_engine;
+
+import com.cgvsu.model.Model;
+import com.cgvsu.model.Polygon;
+
+import java.util.List;
+
+public final class MeshProcessor {
+    private MeshProcessor() {
+    }
+
+    // The render mesh shares positions and UV values, never the editable polygon lists.
+    public static Model triangulate(Model source) {
+        Model mesh = new Model();
+        mesh.vertices.addAll(source.vertices);
+        mesh.textureVertices.addAll(source.textureVertices);
+
+        for (Polygon face : source.polygons) {
+            List<Integer> vertices = face.getVertexIndices();
+            List<Integer> uv = face.getTextureVertexIndices();
+            if (vertices.size() < 3 || !validIndices(vertices, mesh.vertices.size())) {
+                throw new IllegalArgumentException("Invalid face vertex indices");
+            }
+            boolean hasUV = uv.size() == vertices.size() && validIndices(uv, mesh.textureVertices.size());
+
+            // A fan from the first corner covers a convex face without changing its winding.
+            for (int i = 1; i < vertices.size() - 1; i++) {
+                Polygon triangle = new Polygon();
+                triangle.getVertexIndices().addAll(List.of(vertices.get(0), vertices.get(i), vertices.get(i + 1)));
+                if (hasUV) {
+                    triangle.getTextureVertexIndices().addAll(List.of(uv.get(0), uv.get(i), uv.get(i + 1)));
+                }
+                mesh.polygons.add(triangle);
+            }
+        }
+        return mesh;
+    }
+
+    private static boolean validIndices(List<Integer> indices, int size) {
+        for (int index : indices) {
+            if (index < 0 || index >= size) {
+                return false;
+            }
+        }
+        return true;
+    }
+}
