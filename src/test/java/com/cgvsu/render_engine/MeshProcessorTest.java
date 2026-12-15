@@ -77,4 +77,58 @@ class MeshProcessorTest {
         source.polygons.get(1).getVertexIndices().add(4);
         assertThrows(IllegalArgumentException.class, () -> MeshProcessor.triangulate(source));
     }
+
+    @Test
+    void replacesUntrustedNormalsWithoutChangingSource() {
+        Model source = square();
+        source.normals.add(new Vector3f(0, 0, -1));
+        source.polygons.get(0).getNormalIndices().addAll(List.of(0, 0, 0, 0));
+        Model mesh = MeshProcessor.prepare(source);
+        assertEquals(1, source.normals.size());
+        assertEquals(-1, source.normals.get(0).z);
+        assertEquals(4, mesh.normals.size());
+        for (Vector3f normal : mesh.normals) {
+            assertTrue(normal.equals(new Vector3f(0, 0, 1)));
+        }
+        assertEquals(List.of(0, 2, 3), mesh.polygons.get(1).getNormalIndices());
+    }
+
+    @Test
+    void averagesUnitFaceNormalsEvenWhenAreasDiffer() {
+        Model source = square();
+        source.polygons.clear();
+        source.vertices.add(new Vector3f(0, 0, 10));
+        addFace(source, 0, 1, 2);
+        addFace(source, 0, 4, 1);
+        Vector3f shared = MeshProcessor.prepare(source).normals.get(0);
+        assertEquals(1, shared.length(), 1e-6);
+        assertEquals(0, shared.x, 1e-6);
+        assertEquals(Math.sqrt(0.5), shared.y, 1e-6);
+        assertEquals(shared.y, shared.z, 1e-6);
+    }
+
+    @Test
+    void reversedWindingAndEditedGeometryAreRecomputed() {
+        Model source = square();
+        Model before = MeshProcessor.prepare(source);
+        source.polygons.clear();
+        addFace(source, 0, 2, 1);
+        Model after = MeshProcessor.prepare(source);
+        assertEquals(1, before.normals.get(0).z);
+        assertEquals(-1, after.normals.get(0).z);
+        assertEquals(0, after.normals.get(3).length());
+        assertEquals(1, after.polygons.size());
+    }
+
+    @Test
+    void degenerateAndOppositeFacesDoNotProduceNaN() {
+        Model source = square();
+        source.polygons.clear();
+        addFace(source, 0, 0, 1);
+        addFace(source, 0, 1, 2);
+        addFace(source, 2, 1, 0);
+        for (Vector3f normal : MeshProcessor.prepare(source).normals) {
+            assertEquals(0, normal.length());
+        }
+    }
 }

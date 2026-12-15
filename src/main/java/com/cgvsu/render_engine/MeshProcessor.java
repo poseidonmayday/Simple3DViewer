@@ -1,5 +1,6 @@
 package com.cgvsu.render_engine;
 
+import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.model.Polygon;
 
@@ -34,6 +35,36 @@ public final class MeshProcessor {
             }
         }
         return mesh;
+    }
+
+    public static Model prepare(Model source) {
+        Model mesh = triangulate(source);
+        for (int i = 0; i < mesh.vertices.size(); i++) {
+            mesh.normals.add(new Vector3f());
+        }
+
+        for (Polygon triangle : mesh.polygons) {
+            List<Integer> indices = triangle.getVertexIndices();
+            triangle.getNormalIndices().addAll(indices);
+            Vector3f a = mesh.vertices.get(indices.get(0));
+            Vector3f b = mesh.vertices.get(indices.get(1));
+            Vector3f c = mesh.vertices.get(indices.get(2));
+            Vector3f normal = unitOrZero(b.sub(a).cross(c.sub(a)));
+            for (int index : indices) {
+                mesh.normals.set(index, mesh.normals.get(index).add(normal));
+            }
+        }
+
+        // Normalizing the sum gives the same direction as normalizing the average.
+        for (int i = 0; i < mesh.normals.size(); i++) {
+            mesh.normals.set(i, unitOrZero(mesh.normals.get(i)));
+        }
+        return mesh;
+    }
+
+    private static Vector3f unitOrZero(Vector3f v) {
+        float length = v.length();
+        return length > 0 && Float.isFinite(length) ? v.scale(1 / length) : new Vector3f();
     }
 
     private static boolean validIndices(List<Integer> indices, int size) {
