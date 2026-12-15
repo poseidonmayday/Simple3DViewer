@@ -13,7 +13,12 @@ public final class MeshProcessor {
     // The render mesh shares positions and UV values, never the editable polygon lists.
     public static Model triangulate(Model source) {
         Model mesh = new Model();
-        mesh.vertices.addAll(source.vertices);
+        for (Vector3f vertex : source.vertices) {
+            if (!Float.isFinite(vertex.x) || !Float.isFinite(vertex.y) || !Float.isFinite(vertex.z)) {
+                throw new IllegalArgumentException("Invalid vertex coordinates.");
+            }
+            mesh.vertices.add(vertex);
+        }
         mesh.textureVertices.addAll(source.textureVertices);
 
         for (Polygon face : source.polygons) {

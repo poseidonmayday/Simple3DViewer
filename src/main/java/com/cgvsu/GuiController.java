@@ -1,6 +1,9 @@
 package com.cgvsu;
 
 import com.cgvsu.render_engine.RenderEngine;
+import com.cgvsu.render_engine.MeshProcessor;
+import com.cgvsu.objreader.ObjReaderException;
+import javafx.scene.control.Alert;
 import javafx.fxml.FXML;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
@@ -79,10 +82,9 @@ public class GuiController {
 
         try {
             String fileContent = Files.readString(fileName);
-            mesh = ObjReader.read(fileContent);
-            // todo: обработка ошибок
-        } catch (IOException exception) {
-
+            mesh = MeshProcessor.prepare(ObjReader.read(fileContent));
+        } catch (IOException | ObjReaderException | IllegalArgumentException exception) {
+            new Alert(Alert.AlertType.ERROR, exception.getMessage()).showAndWait();
         }
     }
 
