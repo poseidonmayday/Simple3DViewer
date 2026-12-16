@@ -2,6 +2,7 @@ package com.cgvsu;
 
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
+import com.cgvsu.model.ModelTransform;
 import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.objreader.ObjReaderException;
 import com.cgvsu.render_engine.Camera;
@@ -9,13 +10,22 @@ import com.cgvsu.render_engine.CameraManager;
 import com.cgvsu.render_engine.MeshProcessor;
 import com.cgvsu.render_engine.RenderEngine;
 import com.cgvsu.render_engine.RenderSettings;
+
 import javafx.application.Platform;
+import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
 import javafx.scene.layout.AnchorPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 
 import javax.imageio.ImageIO;
@@ -26,6 +36,7 @@ import java.nio.file.Files;
 import java.util.List;
 
 public class GuiController {
+
     @FXML private AnchorPane anchorPane;
     @FXML private Canvas canvas;
     @FXML private Label openHint;
@@ -33,8 +44,11 @@ public class GuiController {
     @FXML private CheckMenuItem useTexture;
     @FXML private CheckMenuItem useLighting;
 
-    private final CameraManager cameras = new CameraManager(defaultCamera());
+    private final CameraManager cameras =
+            new CameraManager(defaultCamera());
+
     private final RenderEngine renderer = new RenderEngine();
+
     private Model mesh;
     private BufferedImage texture;
     private boolean fitPending;
@@ -46,7 +60,6 @@ public class GuiController {
         anchorPane.heightProperty().addListener(event -> requestRender());
     }
 
-    // Render once after the current group of window or input events.
     @FXML
     private void requestRender() {
         if (!redrawPending) {
@@ -57,45 +70,87 @@ public class GuiController {
 
     private void render() {
         redrawPending = false;
+
         int width = (int) anchorPane.getWidth();
         int height = (int) (anchorPane.getHeight() - canvas.getLayoutY());
+
         if (mesh == null || width <= 0 || height <= 0) return;
+
         canvas.setWidth(width);
         canvas.setHeight(height);
+
         float aspect = (float) width / height;
-        // The native file chooser can briefly leave the viewport with zero height.
+
         if (fitPending) {
             cameras.fit(mesh, aspect);
             fitPending = false;
         }
+
         Camera camera = cameras.active();
         camera.setAspectRatio(aspect);
-        RenderSettings settings = new RenderSettings(drawMesh.isSelected(), useTexture.isSelected(),
-                useLighting.isSelected(), 0xff8ad9e2);
-        renderer.render(canvas.getGraphicsContext2D(), camera, List.of(mesh), width, height, settings, texture);
+
+        RenderSettings settings = new RenderSettings(
+                drawMesh.isSelected(),
+                useTexture.isSelected(),
+                useLighting.isSelected(),
+                0xff8ad9e2
+        );
+
+        renderer.render(
+                canvas.getGraphicsContext2D(),
+                camera,
+                List.of(mesh),
+                width,
+                height,
+                settings,
+                texture
+        );
     }
 
     @FXML
     private void onOpenModelMenuItemClick() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Load Model");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Model (*.obj)", "*.obj", "*.OBJ"));
-        File file = chooser.showOpenDialog(canvas.getScene().getWindow());
+
+        chooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter(
+                        "Model (*.obj)", "*.obj", "*.OBJ"
+                )
+        );
+
+        File file = chooser.showOpenDialog(
+                canvas.getScene().getWindow()
+        );
+
         if (file == null) return;
+
         try {
-            Model source = ObjReader.read(Files.readString(file.toPath()));
-            if (source.polygons.isEmpty()) throw new IllegalArgumentException("No faces found in this model.");
+            Model source = ObjReader.read(
+                    Files.readString(file.toPath())
+            );
+
+            if (source.polygons.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "No faces found in this model."
+                );
+            }
+
             updateGeometry(source);
             fitModel();
-        } catch (IOException | ObjReaderException | IllegalArgumentException e) {
-            new Alert(Alert.AlertType.ERROR, e.getMessage()).showAndWait();
+
+        } catch (IOException | ObjReaderException |
+                 IllegalArgumentException e) {
+
+            new Alert(Alert.AlertType.ERROR,
+                    e.getMessage()).showAndWait();
+
         } catch (AssertionError e) {
-            // With -ea, Polygon rejects short faces before the mesh validation runs.
-            new Alert(Alert.AlertType.ERROR, "Each OBJ face needs at least three vertices.").showAndWait();
+            new Alert(Alert.AlertType.ERROR,
+                    "Each OBJ face needs at least three vertices."
+            ).showAndWait();
         }
     }
 
-    // After an edit, rebuild the render mesh without resetting the camera.
     public void updateGeometry(Model source) {
         mesh = MeshProcessor.prepare(source);
         openHint.setVisible(mesh.polygons.isEmpty());
@@ -106,23 +161,211 @@ public class GuiController {
     private void loadTexture() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Load Texture");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Images",
-                "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.PNG", "*.JPG", "*.JPEG", "*.BMP"));
-        File file = chooser.showOpenDialog(canvas.getScene().getWindow());
+
+        chooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter(
+                        "Images",
+                        "*.png", "*.jpg", "*.jpeg", "*.bmp",
+                        "*.PNG", "*.JPG", "*.JPEG", "*.BMP"
+                )
+        );
+
+        File file = chooser.showOpenDialog(
+                canvas.getScene().getWindow()
+        );
+
         if (file == null) return;
+
         try {
             BufferedImage image = ImageIO.read(file);
-            if (image == null) throw new IOException("Unsupported image");
+
+            if (image == null) {
+                throw new IOException("Unsupported image");
+            }
+
             texture = image;
             useTexture.setSelected(true);
             requestRender();
+
         } catch (IOException e) {
-            new Alert(Alert.AlertType.ERROR, e.getMessage()).showAndWait();
+            new Alert(Alert.AlertType.ERROR,
+                    e.getMessage()).showAndWait();
         }
     }
 
+    // Открытие окна преобразований модели
+    @FXML
+    private void showTransformDialog() {
+        if (mesh == null) {
+            new Alert(Alert.AlertType.WARNING,
+                    "Load a model first.").showAndWait();
+            return;
+        }
+
+        ModelTransform transform = mesh.getTransform();
+
+        Vector3f scaling = transform.getScaling();
+        Vector3f rotation = transform.getRotation();
+        Vector3f translation = transform.getTranslation();
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+
+        dialog.setTitle("Model Transform");
+        dialog.initOwner(canvas.getScene().getWindow());
+
+        ButtonType apply = new ButtonType(
+                "Apply",
+                ButtonBar.ButtonData.OK_DONE
+        );
+
+        dialog.getDialogPane().getButtonTypes().addAll(
+                apply, ButtonType.CANCEL
+        );
+
+        GridPane grid = new GridPane();
+
+        grid.setHgap(10);
+        grid.setVgap(10);
+        grid.setPadding(new Insets(10));
+
+        grid.add(new Label("Parameter"), 0, 0);
+        grid.add(new Label("X"), 1, 0);
+        grid.add(new Label("Y"), 2, 0);
+        grid.add(new Label("Z"), 3, 0);
+
+        TextField[] scaleFields = addTransformRow(
+                grid, 1, "Scale", scaling
+        );
+
+        TextField[] rotationFields = addTransformRow(
+                grid, 2, "Rotation (deg)",
+                new Vector3f(
+                        (float) Math.toDegrees(rotation.x),
+                        (float) Math.toDegrees(rotation.y),
+                        (float) Math.toDegrees(rotation.z)
+                )
+        );
+
+        TextField[] translationFields = addTransformRow(
+                grid, 3, "Translation", translation
+        );
+
+        Label error = new Label();
+
+        error.setStyle("-fx-text-fill: #c62828;");
+        error.setWrapText(true);
+
+        VBox content = new VBox(8, grid, error);
+
+        dialog.getDialogPane().setContent(content);
+
+        // Проверяем все параметры перед изменением модели
+        dialog.getDialogPane().lookupButton(apply)
+                .addEventFilter(ActionEvent.ACTION, event -> {
+
+                    try {
+                        Vector3f s = readVector(scaleFields);
+                        Vector3f r = readVector(rotationFields);
+                        Vector3f t = readVector(translationFields);
+
+                        if (s.x == 0 || s.y == 0 || s.z == 0) {
+                            throw new IllegalArgumentException(
+                                    "Scale cannot be zero."
+                            );
+                        }
+
+                        transform.setScaling(s.x, s.y, s.z);
+
+                        transform.setRotation(
+                                (float) Math.toRadians(r.x),
+                                (float) Math.toRadians(r.y),
+                                (float) Math.toRadians(r.z)
+                        );
+
+                        transform.setTranslation(t.x, t.y, t.z);
+
+                    } catch (IllegalArgumentException e) {
+                        error.setText(e.getMessage());
+                        event.consume();
+                    }
+                });
+
+        if (dialog.showAndWait().orElse(ButtonType.CANCEL)
+                .equals(apply)) {
+
+            requestRender();
+        }
+    }
+
+    // Создание строки с тремя полями X, Y, Z
+    private TextField[] addTransformRow(
+            GridPane grid,
+            int row,
+            String name,
+            Vector3f value
+    ) {
+        grid.add(new Label(name), 0, row);
+
+        TextField[] fields = {
+                new TextField(Float.toString(value.x)),
+                new TextField(Float.toString(value.y)),
+                new TextField(Float.toString(value.z))
+        };
+
+        for (int i = 0; i < fields.length; i++) {
+            fields[i].setPrefColumnCount(7);
+            grid.add(fields[i], i + 1, row);
+        }
+
+        return fields;
+    }
+
+    // Считывание и проверка координат
+    private Vector3f readVector(TextField[] fields) {
+        float[] values = new float[3];
+
+        for (int i = 0; i < values.length; i++) {
+            try {
+                values[i] = Float.parseFloat(
+                        fields[i].getText().trim().replace(',', '.')
+                );
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException(
+                        "Enter valid numbers in all fields."
+                );
+            }
+
+            if (!Float.isFinite(values[i])) {
+                throw new IllegalArgumentException(
+                        "All values must be finite."
+                );
+            }
+        }
+
+        return new Vector3f(
+                values[0], values[1], values[2]
+        );
+    }
+
+    // Сброс преобразований модели
+    @FXML
+    private void resetTransform() {
+        if (mesh == null) {
+            new Alert(Alert.AlertType.WARNING,
+                    "Load a model first.").showAndWait();
+            return;
+        }
+
+        mesh.getTransform().reset();
+        requestRender();
+    }
+
     private static Camera defaultCamera() {
-        return new Camera(new Vector3f(0, 0, 100), new Vector3f(), 1, 1, 0.01f, 1000);
+        return new Camera(
+                new Vector3f(0, 0, 100),
+                new Vector3f(),
+                1, 1, 0.01f, 1000
+        );
     }
 
     @FXML

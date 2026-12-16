@@ -20,6 +20,13 @@
             </MenuItem>
             <MenuItem text="Load Texture" onAction="#loadTexture"/>
         </Menu>
+        <Menu text="Model">
+            <MenuItem text="Transform..."
+                      onAction="#showTransformDialog"/>
+
+            <MenuItem text="Reset Transform"
+                      onAction="#resetTransform"/>
+        </Menu>
         <Menu text="Rendering">
             <CheckMenuItem onAction="#requestRender" fx:id="drawMesh" text="Mesh"/>
             <CheckMenuItem onAction="#requestRender" fx:id="useTexture" text="Texture"/>
