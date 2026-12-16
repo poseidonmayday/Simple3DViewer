@@ -8,10 +8,12 @@ import com.cgvsu.render_engine.Camera;
 import com.cgvsu.render_engine.CameraManager;
 import com.cgvsu.render_engine.MeshProcessor;
 import com.cgvsu.render_engine.RenderEngine;
+import com.cgvsu.render_engine.RenderSettings;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Alert;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.layout.AnchorPane;
 import javafx.stage.FileChooser;
@@ -27,6 +29,9 @@ public class GuiController {
     @FXML private AnchorPane anchorPane;
     @FXML private Canvas canvas;
     @FXML private Label openHint;
+    @FXML private CheckMenuItem drawMesh;
+    @FXML private CheckMenuItem useTexture;
+    @FXML private CheckMenuItem useLighting;
 
     private final CameraManager cameras = new CameraManager(defaultCamera());
     private final RenderEngine renderer = new RenderEngine();
@@ -65,7 +70,9 @@ public class GuiController {
         }
         Camera camera = cameras.active();
         camera.setAspectRatio(aspect);
-        renderer.render(canvas.getGraphicsContext2D(), camera, List.of(mesh), width, height, 0xff8ad9e2, texture);
+        RenderSettings settings = new RenderSettings(drawMesh.isSelected(), useTexture.isSelected(),
+                useLighting.isSelected(), 0xff8ad9e2);
+        renderer.render(canvas.getGraphicsContext2D(), camera, List.of(mesh), width, height, settings, texture);
     }
 
     @FXML
@@ -107,6 +114,7 @@ public class GuiController {
             BufferedImage image = ImageIO.read(file);
             if (image == null) throw new IOException("Unsupported image");
             texture = image;
+            useTexture.setSelected(true);
             requestRender();
         } catch (IOException e) {
             new Alert(Alert.AlertType.ERROR, e.getMessage()).showAndWait();

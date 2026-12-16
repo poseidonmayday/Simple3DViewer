@@ -22,7 +22,9 @@ final class TriangleRasterizer {
     record Vertex(float x, float y, float z, float invW, Vector2f uv, Vector3f normal) {
     }
 
+    private static final int MESH_COLOR = 0xff17334b;
     private static final float AMBIENT = 0.2f;
+    private boolean drawMesh;
     private int baseColor;
     private BufferedImage texture;
     private int[] texels;
@@ -48,16 +50,18 @@ final class TriangleRasterizer {
     }
 
     // Configure once per model. Normals and the direction towards the light share one space.
-    void setMaterial(int color, BufferedImage image, Vector3f direction) {
-        baseColor = color;
+    void setMaterial(RenderSettings settings, BufferedImage image, Vector3f direction) {
+        drawMesh = settings.drawMesh();
+        baseColor = settings.baseColor();
         // Loaded textures are immutable. Decode once instead of allocating in getRGB per pixel.
-        if (texture != image) {
-            texture = image;
+        BufferedImage selected = settings.useTexture() ? image : null;
+        if (texture != selected) {
+            texture = selected;
             texels = texture == null ? null : texture.getRGB(0, 0, texture.getWidth(), texture.getHeight(),
                     null, 0, texture.getWidth());
         }
         light = null;
-        if (direction != null && direction.length() > 0) {
+        if (settings.useLighting() && direction != null && direction.length() > 0) {
             light = direction.normalize();
         }
     }
@@ -111,7 +115,7 @@ final class TriangleRasterizer {
         return (b.x - (double) a.x) * (y - a.y) - (b.y - (double) a.y) * (x - a.x);
     }
 
-    void drawTriangle(Vertex a, Vertex b, Vertex c) {
+    void drawTriangle(Vertex a, Vertex b, Vertex c, boolean showAB, boolean showCA) {
         double s = area(a, b, c.x, c.y);
         if (s == 0 || !Double.isFinite(s)) return;
         int minX = Math.max(0, (int) Math.ceil(Math.min(a.x, Math.min(b.x, c.x))));
@@ -119,21 +123,31 @@ final class TriangleRasterizer {
         int minY = Math.max(0, (int) Math.ceil(Math.min(a.y, Math.min(b.y, c.y))));
         int maxY = Math.min(height - 1, (int) Math.floor(Math.max(a.y, Math.max(b.y, c.y))));
 
+        // For a pixel on the triangle, distance to BC = alpha * |s| / length(BC).
+        double limitBC = drawMesh ? edgeLimit(b, c, s) : -1;
+        double limitCA = drawMesh && showCA ? edgeLimit(c, a, s) : -1;
+        double limitAB = drawMesh && showAB ? edgeLimit(a, b, s) : -1;
+
         for (int y = minY; y <= maxY; y++) {
             for (int x = minX; x <= maxX; x++) {
                 float alpha = (float) (area(b, c, x, y) / s);
                 float beta = (float) (area(c, a, x, y) / s);
                 float gamma = (float) (area(a, b, x, y) / s);
                 if (alpha >= 0 && beta >= 0 && gamma >= 0) {
-                    drawPixel(x, y, a, b, c, alpha, beta, gamma);
+                    boolean edge = alpha < limitBC || beta < limitCA || gamma < limitAB;
+                    drawPixel(x, y, a, b, c, alpha, beta, gamma, edge);
                 }
             }
         }
     }
 
+    private static double edgeLimit(Vertex a, Vertex b, double twiceArea) {
+        return Math.hypot(a.x - b.x, a.y - b.y) / Math.abs(twiceArea);
+    }
+
     // The triangle traversal supplies screen-space barycentric weights for a covered pixel.
     void drawPixel(int x, int y, Vertex a, Vertex b, Vertex c,
-                   float alpha, float beta, float gamma) {
+                   float alpha, float beta, float gamma, boolean edge) {
         if (x < 0 || y < 0 || x >= width || y >= height) {
             return;
         }
@@ -144,7 +158,7 @@ final class TriangleRasterizer {
             return;
         }
         depth[index] = z;
-        pixels[index] = shade(a, b, c, alpha, beta, gamma);
+        pixels[index] = edge ? MESH_COLOR : shade(a, b, c, alpha, beta, gamma);
     }
 
     private int shade(Vertex a, Vertex b, Vertex c, float alpha, float beta, float gamma) {

@@ -25,11 +25,11 @@ public class RenderEngine {
     private Vector3f light;
 
     public void render(GraphicsContext gc, Camera camera, List<Model> meshes, int width, int height,
-                       int color, BufferedImage texture) {
+                       RenderSettings settings, BufferedImage texture) {
         if (width <= 0 || height <= 0) return;
         beginFrame(camera, width, height);
         for (Model mesh : meshes) {
-            drawMesh(mesh, GraphicConveyor.rotateScaleTranslate(), color, texture, true);
+            drawMesh(mesh, GraphicConveyor.rotateScaleTranslate(), settings, texture);
         }
         present(gc);
     }
@@ -41,10 +41,10 @@ public class RenderEngine {
         light = camera.getPosition().sub(camera.getTarget());
     }
 
-    public void drawMesh(Model mesh, Matrix4f model, int color, BufferedImage texture, boolean lit) {
+    public void drawMesh(Model mesh, Matrix4f model, RenderSettings settings, BufferedImage texture) {
         Matrix4f transform = viewProjection.multiply(model);
-        rasterizer.setMaterial(color, texture, lit ? light : null);
-        List<Vector3f> normals = MeshProcessor.worldNormals(mesh.normals, model);
+        rasterizer.setMaterial(settings, texture, light);
+        List<Vector3f> normals = settings.useLighting() ? MeshProcessor.worldNormals(mesh.normals, model) : null;
         for (Polygon face : mesh.polygons) {
             List<Corner> corners = new ArrayList<>(3);
             for (int i = 0; i < 3; i++) {
@@ -52,15 +52,16 @@ public class RenderEngine {
                 Vector4f point = transform.multiply(new Vector4f(mesh.vertices.get(index), 1));
                 Vector2f uv = face.getTextureVertexIndices().isEmpty() ? null
                         : mesh.textureVertices.get(face.getTextureVertexIndices().get(i));
-                corners.add(new Corner(point, uv, normals.get(index)));
+                corners.add(new Corner(point, uv, normals == null ? null : normals.get(index)));
             }
             List<Corner> clipped = TriangleRasterizer.clipNear(corners);
             if (clipped.size() < 3) continue;
             Vertex a = project(clipped.get(0));
             Vertex b = project(clipped.get(1));
             for (int i = 2; i < clipped.size(); i++) {
+                // A clipped triangle may become a quad. Hide its temporary fan diagonal.
                 Vertex c = project(clipped.get(i));
-                rasterizer.drawTriangle(a, b, c);
+                rasterizer.drawTriangle(a, b, c, i == 2, i == clipped.size() - 1);
                 b = c;
             }
         }

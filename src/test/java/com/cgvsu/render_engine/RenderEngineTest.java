@@ -12,11 +12,14 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RenderEngineTest {
+
     private static final int WIDTH = 100;
     private static final int WHITE = 0xffffffff;
     private static final int RED = 0xffdd3333;
     private static final int BLUE = 0xff2244cc;
+
     private static final Matrix4f IDENTITY = Matrix4f.identity();
+
     private final RenderEngine engine = new RenderEngine();
     private final Camera front = camera(0, 4);
 
@@ -43,7 +46,11 @@ class RenderEngineTest {
     }
 
     private void draw(Model model, int color) {
-        engine.drawMesh(model, IDENTITY, color, null, false);
+        RenderSettings settings = new RenderSettings(
+                false, false, false, color
+        );
+
+        engine.drawMesh(model, IDENTITY, settings, null);
     }
 
     private int pixel(int x, int y) {
@@ -103,9 +110,15 @@ class RenderEngineTest {
         image.setRGB(0, 1, WHITE);
         image.setRGB(1, 1, 0xff33bb55);
 
+        RenderSettings settings = new RenderSettings(
+                false, true, false, WHITE
+        );
+
         engine.beginFrame(front, WIDTH, WIDTH);
+
         engine.drawMesh(
-                plane(1, -1), IDENTITY, WHITE, image, false
+                plane(1, -1),
+                IDENTITY, settings, image
         );
 
         int[] original = engine.pixels().clone();
@@ -116,9 +129,10 @@ class RenderEngineTest {
         assertEquals(0xff33bb55, pixel(39, 60));
 
         engine.beginFrame(front, WIDTH, WIDTH);
+
         engine.drawMesh(
                 quad(1, -1, "2/2 3/3 4/4 1/1"),
-                IDENTITY, WHITE, image, false
+                IDENTITY, settings, image
         );
 
         assertArrayEquals(original, engine.pixels());
