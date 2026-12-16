@@ -1,6 +1,7 @@
 package com.cgvsu.render_engine;
 
 import com.cgvsu.math.Matrix4f;
+import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector4f;
 import com.cgvsu.model.Model;
 import com.cgvsu.model.Polygon;
@@ -11,6 +12,7 @@ import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 import javafx.scene.paint.LinearGradient;
 
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,11 +23,11 @@ public class RenderEngine {
     private Matrix4f viewProjection;
 
     public void render(GraphicsContext gc, Camera camera, List<Model> meshes, int width, int height,
-                       int color) {
+                       int color, BufferedImage texture) {
         if (width <= 0 || height <= 0) return;
         beginFrame(camera, width, height);
         for (Model mesh : meshes) {
-            drawMesh(mesh, GraphicConveyor.rotateScaleTranslate(), color);
+            drawMesh(mesh, GraphicConveyor.rotateScaleTranslate(), color, texture);
         }
         present(gc);
     }
@@ -36,15 +38,17 @@ public class RenderEngine {
         viewProjection = camera.getProjectionMatrix().multiply(camera.getViewMatrix());
     }
 
-    public void drawMesh(Model mesh, Matrix4f model, int color) {
+    public void drawMesh(Model mesh, Matrix4f model, int color, BufferedImage texture) {
         Matrix4f transform = viewProjection.multiply(model);
-        rasterizer.setMaterial(color);
+        rasterizer.setMaterial(color, texture);
         for (Polygon face : mesh.polygons) {
             List<Corner> corners = new ArrayList<>(3);
             for (int i = 0; i < 3; i++) {
                 int index = face.getVertexIndices().get(i);
                 Vector4f point = transform.multiply(new Vector4f(mesh.vertices.get(index), 1));
-                corners.add(new Corner(point, null, null));
+                Vector2f uv = face.getTextureVertexIndices().isEmpty() ? null
+                        : mesh.textureVertices.get(face.getTextureVertexIndices().get(i));
+                corners.add(new Corner(point, uv, null));
             }
             List<Corner> clipped = TriangleRasterizer.clipNear(corners);
             if (clipped.size() < 3) continue;

@@ -16,6 +16,8 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.AnchorPane;
 import javafx.stage.FileChooser;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -29,6 +31,7 @@ public class GuiController {
     private final CameraManager cameras = new CameraManager(defaultCamera());
     private final RenderEngine renderer = new RenderEngine();
     private Model mesh;
+    private BufferedImage texture;
     private boolean fitPending;
     private boolean redrawPending;
 
@@ -62,7 +65,7 @@ public class GuiController {
         }
         Camera camera = cameras.active();
         camera.setAspectRatio(aspect);
-        renderer.render(canvas.getGraphicsContext2D(), camera, List.of(mesh), width, height, 0xff8ad9e2);
+        renderer.render(canvas.getGraphicsContext2D(), camera, List.of(mesh), width, height, 0xff8ad9e2, texture);
     }
 
     @FXML
@@ -90,6 +93,24 @@ public class GuiController {
         mesh = MeshProcessor.prepare(source);
         openHint.setVisible(mesh.polygons.isEmpty());
         requestRender();
+    }
+
+    @FXML
+    private void loadTexture() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Load Texture");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Images",
+                "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.PNG", "*.JPG", "*.JPEG", "*.BMP"));
+        File file = chooser.showOpenDialog(canvas.getScene().getWindow());
+        if (file == null) return;
+        try {
+            BufferedImage image = ImageIO.read(file);
+            if (image == null) throw new IOException("Unsupported image");
+            texture = image;
+            requestRender();
+        } catch (IOException e) {
+            new Alert(Alert.AlertType.ERROR, e.getMessage()).showAndWait();
+        }
     }
 
     private static Camera defaultCamera() {

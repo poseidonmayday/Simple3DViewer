@@ -4,6 +4,7 @@ import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.math.Vector4f;
 
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -22,6 +23,8 @@ final class TriangleRasterizer {
     }
 
     private int baseColor;
+    private BufferedImage texture;
+    private int[] texels;
     private int width;
     private int height;
     private float[] depth = new float[0];
@@ -42,8 +45,14 @@ final class TriangleRasterizer {
         Arrays.fill(depth, Float.POSITIVE_INFINITY);
     }
 
-    void setMaterial(int color) {
+    void setMaterial(int color, BufferedImage image) {
         baseColor = color;
+        // Loaded textures are immutable. Decode once instead of allocating in getRGB per pixel.
+        if (texture != image) {
+            texture = image;
+            texels = texture == null ? null : texture.getRGB(0, 0, texture.getWidth(), texture.getHeight(),
+                    null, 0, texture.getWidth());
+        }
     }
 
     int width() { return width; }
@@ -128,6 +137,37 @@ final class TriangleRasterizer {
             return;
         }
         depth[index] = z;
-        pixels[index] = baseColor;
+        pixels[index] = shade(a, b, c, alpha, beta, gamma);
+    }
+
+    private int shade(Vertex a, Vertex b, Vertex c, float alpha, float beta, float gamma) {
+        int color = baseColor;
+        boolean textured = texture != null && a.uv != null && b.uv != null && c.uv != null;
+        if (textured) {
+            float wa = alpha * a.invW;
+            float wb = beta * b.invW;
+            float wc = gamma * c.invW;
+            float sum = wa + wb + wc;
+            if (!(sum > 0) || !Float.isFinite(sum)) {
+                return baseColor;
+            }
+            float u = (wa * a.uv.x + wb * b.uv.x + wc * c.uv.x) / sum;
+            float v = (wa * a.uv.y + wb * b.uv.y + wc * c.uv.y) / sum;
+            if (Float.isFinite(u) && Float.isFinite(v)) {
+                color = sample(u, v);
+            }
+        }
+        return color;
+    }
+
+    private static float repeat(float value) {
+        return value >= 0 && value <= 1 ? value : value - (float) Math.floor(value);
+    }
+
+    private int sample(float u, float v) {
+        // OBJ starts at the lower left, image rows at the upper left.
+        int tx = Math.round(repeat(u) * (texture.getWidth() - 1));
+        int ty = Math.round((1 - repeat(v)) * (texture.getHeight() - 1));
+        return texels[ty * texture.getWidth() + tx];
     }
 }
