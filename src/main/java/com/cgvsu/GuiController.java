@@ -15,6 +15,10 @@ import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Alert;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.AnchorPane;
 import javafx.stage.FileChooser;
 
@@ -32,6 +36,8 @@ public class GuiController {
     @FXML private CheckMenuItem drawMesh;
     @FXML private CheckMenuItem useTexture;
     @FXML private CheckMenuItem useLighting;
+    @FXML private Menu cameraList;
+    @FXML private MenuItem removeCameraItem;
 
     private final CameraManager cameras = new CameraManager(defaultCamera());
     private final RenderEngine renderer = new RenderEngine();
@@ -42,6 +48,7 @@ public class GuiController {
 
     @FXML
     private void initialize() {
+        refreshCameraMenu();
         anchorPane.widthProperty().addListener(event -> requestRender());
         anchorPane.heightProperty().addListener(event -> requestRender());
     }
@@ -126,9 +133,40 @@ public class GuiController {
     }
 
     @FXML
+    private void addCamera() {
+        cameras.add(defaultCamera());
+        fitModel();
+        refreshCameraMenu();
+    }
+
+    @FXML
+    private void removeCamera() {
+        cameras.remove(cameras.activeIndex());
+        refreshCameraMenu();
+        requestRender();
+    }
+
+    @FXML
     private void fitModel() {
         fitPending = true;
         requestRender();
+    }
+
+    private void refreshCameraMenu() {
+        cameraList.getItems().clear();
+        ToggleGroup group = new ToggleGroup();
+        for (int i = 0; i < cameras.size(); i++) {
+            int index = i;
+            RadioMenuItem item = new RadioMenuItem("Camera " + (i + 1));
+            item.setToggleGroup(group);
+            item.setSelected(i == cameras.activeIndex());
+            item.setOnAction(event -> {
+                cameras.select(index);
+                requestRender();
+            });
+            cameraList.getItems().add(item);
+        }
+        removeCameraItem.setDisable(cameras.size() == 1);
     }
 
     private void moveCamera(float x, float y, float z) {

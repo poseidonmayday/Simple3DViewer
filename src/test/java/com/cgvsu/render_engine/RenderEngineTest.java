@@ -103,4 +103,29 @@ class RenderEngineTest {
         assertEquals(0, result.y, 1e-6);
         assertEquals(2 / Math.sqrt(5), result.z, 1e-6);
     }
+
+    private int brightness(Model mesh, Camera camera, Matrix4f transform) {
+        engine.beginFrame(camera, WIDTH, WIDTH);
+        engine.drawMesh(mesh, transform, new RenderSettings(false, false, true, WHITE), null);
+        return pixel(50, 50) & 255;
+    }
+
+    @Test
+    void lightingFollowsRotationScaleAndActiveCamera() {
+        Matrix4f rotation = new Matrix4f(new float[][]{
+                {0.6f, 0, 0.8f, 0}, {0, 1, 0, 0}, {-0.8f, 0, 0.6f, 0}, {0, 0, 0, 1}
+        });
+        Matrix4f scale = new Matrix4f(new float[][]{
+                {2, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}
+        });
+        Model mesh = plane(0, 0);
+        assertEquals(255, brightness(mesh, front, IDENTITY));
+        assertEquals(173, brightness(mesh, front, rotation));
+        assertEquals(233, brightness(plane(-1, 1), front, scale));
+        CameraManager cameras = new CameraManager(front);
+        cameras.add(camera(3, 4));
+        assertEquals(214, brightness(mesh, cameras.active(), IDENTITY));
+        cameras.select(0);
+        assertEquals(255, brightness(mesh, cameras.active(), IDENTITY));
+    }
 }

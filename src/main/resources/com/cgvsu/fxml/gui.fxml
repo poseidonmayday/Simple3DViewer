@@ -26,6 +26,9 @@
             <CheckMenuItem onAction="#requestRender" fx:id="useLighting" text="Lighting" selected="true"/>
         </Menu>
         <Menu mnemonicParsing="false" text="Camera Options">
+            <Menu fx:id="cameraList" text="Active Camera"/>
+            <MenuItem onAction="#addCamera" text="Add Camera"/>
+            <MenuItem fx:id="removeCameraItem" onAction="#removeCamera" text="Remove Active Camera"/>
             <MenuItem mnemonicParsing="false" onAction="#handleCameraForward" text="Forward">
                 <accelerator>
                     <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="UP" code="UP"/>
