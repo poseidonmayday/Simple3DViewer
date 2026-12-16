@@ -14,7 +14,7 @@ public final class MeshProcessor {
 
     // The render mesh shares positions and UV values, never the editable polygon lists.
     public static Model triangulate(Model source) {
-        Model mesh = new Model();
+        Model mesh = new Model(source.getTransform());
         for (Vector3f vertex : source.vertices) {
             if (!Float.isFinite(vertex.x) || !Float.isFinite(vertex.y) || !Float.isFinite(vertex.z)) {
                 throw new IllegalArgumentException("Invalid vertex coordinates.");
