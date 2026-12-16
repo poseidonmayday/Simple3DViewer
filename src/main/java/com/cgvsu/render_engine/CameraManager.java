@@ -2,13 +2,26 @@ package com.cgvsu.render_engine;
 
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
 public final class CameraManager {
-    private Camera camera;
+    private final List<Camera> cameras = new ArrayList<>();
+    private int activeIndex;
     private float moveStep = 0.5f;
 
-    public CameraManager(Camera camera) {
-        this.camera = camera;
+    public CameraManager(Camera first) {
+        add(first);
+    }
+
+    public void add(Camera camera) {
+        Objects.requireNonNull(camera);
+        if (cameras.contains(camera)) {
+            throw new IllegalArgumentException("Camera already in scene");
+        }
+        cameras.add(camera);
+        activeIndex = cameras.size() - 1;
     }
 
     public void fit(Model mesh, float aspect) {
@@ -37,10 +50,11 @@ public final class CameraManager {
             eyeZ = Math.max(eyeZ, v.z + halfHeight / slope);
         }
         Vector3f eye = new Vector3f(center.x, center.y, eyeZ);
-        camera = new Camera(eye, center, fov, aspect, size * 0.001f, eyeZ - back + 100 * size);
+        cameras.set(activeIndex, new Camera(eye, center, fov, aspect, size * 0.001f, eyeZ - back + 100 * size));
     }
 
     public void move(float x, float y, float z) {
+        Camera camera = active();
         Vector3f delta = new Vector3f(x, y, z).scale(moveStep);
         Vector3f offset = camera.getPosition().add(delta).sub(camera.getTarget());
         // A zero direction or one parallel to the up axis cannot form a camera basis.
@@ -49,6 +63,32 @@ public final class CameraManager {
     }
 
     public Camera active() {
-        return camera;
+        return cameras.get(activeIndex);
+    }
+
+    public int activeIndex() {
+        return activeIndex;
+    }
+
+    public int size() {
+        return cameras.size();
+    }
+
+    public void select(int index) {
+        activeIndex = Objects.checkIndex(index, cameras.size());
+    }
+
+    public boolean remove(int index) {
+        Objects.checkIndex(index, cameras.size());
+        if (cameras.size() == 1) {
+            return false;
+        }
+
+        cameras.remove(index);
+        // Keep the current camera, or select its next neighbor when it was removed.
+        if (index < activeIndex || activeIndex == cameras.size()) {
+            activeIndex--;
+        }
+        return true;
     }
 }

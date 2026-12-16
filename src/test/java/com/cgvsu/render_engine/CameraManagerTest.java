@@ -13,8 +13,69 @@ class CameraManagerTest {
     }
 
     @Test
-    void fitsOffsetModelsInWideAndNarrowViews() {
-        CameraManager cameras = new CameraManager(camera(10));
+    void switchingPreservesCameraPositionTargetAndProjection() {
+        Camera first = camera(5);
+        Camera second = camera(10);
+        CameraManager cameras = new CameraManager(first);
+        cameras.add(second);
+        assertSame(second, cameras.active());
+        cameras.active().movePosition(new Vector3f(2, 0, 0));
+        cameras.active().setTarget(new Vector3f(0, 1, 0));
+        cameras.active().setAspectRatio(2);
+        cameras.select(0);
+        assertSame(first, cameras.active());
+        assertEquals(0, first.getPosition().x);
+        assertEquals(0, first.getTarget().y);
+        assertEquals(first.getProjectionMatrix().get(0, 0) / 2, second.getProjectionMatrix().get(0, 0), 1e-6f);
+        cameras.select(1);
+        assertEquals(2, cameras.active().getPosition().x);
+        assertEquals(1, cameras.active().getTarget().y);
+    }
+
+    @Test
+    void removingAnotherCameraPreservesSelection() {
+        CameraManager cameras = new CameraManager(camera(5));
+        Camera middle = camera(10);
+        cameras.add(middle);
+        cameras.add(camera(20));
+        cameras.select(1);
+        assertTrue(cameras.remove(0));
+        assertEquals(0, cameras.activeIndex());
+        assertTrue(cameras.remove(1));
+        assertSame(middle, cameras.active());
+    }
+
+    @Test
+    void removingActiveSelectsNeighborAndKeepsLastCamera() {
+        Camera first = camera(5);
+        Camera last = camera(20);
+        CameraManager cameras = new CameraManager(first);
+        cameras.add(camera(10));
+        cameras.add(last);
+        cameras.select(1);
+        assertTrue(cameras.remove(1));
+        assertSame(last, cameras.active());
+        assertTrue(cameras.remove(1));
+        assertFalse(cameras.remove(0));
+        assertEquals(1, cameras.size());
+        assertSame(first, cameras.active());
+    }
+
+    @Test
+    void invalidActionsDoNotLoseActiveCamera() {
+        Camera first = camera(5);
+        CameraManager cameras = new CameraManager(first);
+        assertThrows(IllegalArgumentException.class, () -> cameras.add(first));
+        assertThrows(IndexOutOfBoundsException.class, () -> cameras.select(1));
+        assertThrows(IndexOutOfBoundsException.class, () -> cameras.remove(-1));
+        assertSame(first, cameras.active());
+    }
+
+    @Test
+    void fitsOffsetModelsInWideAndNarrowViewsWithoutMovingOtherCamera() {
+        Camera first = camera(5);
+        CameraManager cameras = new CameraManager(first);
+        cameras.add(camera(10));
         for (float scale : new float[]{0.01f, 1, 1000}) {
             Model model = new Model();
             model.vertices.add(new Vector3f(2, -3, 1).scale(scale));
@@ -31,6 +92,9 @@ class CameraManagerTest {
                 }
             }
         }
+        cameras.select(0);
+        assertSame(first, cameras.active());
+        assertEquals(5, first.getPosition().z);
     }
 
     @Test
