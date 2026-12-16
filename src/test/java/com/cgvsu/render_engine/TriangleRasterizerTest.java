@@ -21,15 +21,15 @@ class TriangleRasterizerTest {
     @BeforeEach
     void startFrame() {
         rasterizer.beginFrame(5, 3);
-        material(RED, null);
+        material(RED, null, null);
     }
 
-    private void material(int color, BufferedImage image) {
-        rasterizer.setMaterial(color, image);
+    private void material(int color, BufferedImage image, Vector3f light) {
+        rasterizer.setMaterial(color, image, light);
     }
 
     private void pixel(int x, int y, float depth, int color) {
-        material(color, null);
+        material(color, null, null);
         Vertex v = new Vertex(x, y, depth, 1, null, null);
         rasterizer.drawPixel(x, y, v, v, v, 1, 0, 0);
     }
@@ -99,7 +99,7 @@ class TriangleRasterizerTest {
         BufferedImage image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
         image.setRGB(0, 0, RED);
         image.setRGB(0, 1, BLUE);
-        material(0, image);
+        material(0, image, null);
         Vertex top = new Vertex(0, 0, 0, 1, new Vector2f(-1, 1), null);
         Vertex bottom = new Vertex(4, 2, 0, 1, new Vector2f(1.2f, 0), null);
         rasterizer.drawPixel(0, 0, top, top, top, 1, 0, 0);
@@ -116,9 +116,9 @@ class TriangleRasterizerTest {
         Vertex a = new Vertex(0, 0, 0, 1, new Vector2f(0, 0), null);
         Vertex b = new Vertex(4, 0, 0, 0.1f, new Vector2f(1, 0), null);
         Vertex c = new Vertex(0, 2, 0, 0.1f, new Vector2f(1, 1), null);
-        material(BLUE, null);
+        material(BLUE, null, null);
         rasterizer.drawPixel(0, 0, a, b, c, 1, 0, 0);
-        material(BLUE, image);
+        material(BLUE, image, null);
         rasterizer.drawPixel(1, 1, a, b, c, 0.25f, 0.25f, 0.5f);
         Vertex noUV = new Vertex(2, 1, 0, 1, null, null);
         rasterizer.drawPixel(2, 1, noUV, b, c, 1, 0, 0);
@@ -137,10 +137,34 @@ class TriangleRasterizerTest {
         Vertex v = new Vertex(0, 0, 0, 1, new Vector2f(), null);
         BufferedImage[] textures = {first, second, null, first};
         for (int i = 0; i < textures.length; i++) {
-            material(0xffffffff, textures[i]);
+            material(0xffffffff, textures[i], null);
             rasterizer.drawPixel(i, 0, v, v, v, 1, 0, 0);
         }
         assertArrayEquals(new int[]{RED, BLUE, 0xffffffff, RED}, rasterizer.pixels());
+    }
+
+    @Test
+    void lightUsesAmbientForZeroPerpendicularAndBackFacingNormals() {
+        material(RED, null, new Vector3f(0, 0, 3));
+        Vector3f[] normals = {new Vector3f(), new Vector3f(1, 0, 0),
+                new Vector3f(0, 0, -1), new Vector3f(0, 0, 1)};
+        for (int i = 0; i < normals.length; i++) {
+            Vertex v = new Vertex(i, 0, 0, 1, null, normals[i]);
+            rasterizer.drawPixel(i, 0, v, v, v, 1, 0, 0);
+            assertEquals(i == 3 ? RED : 0xff330000, rasterizer.pixels()[i]);
+        }
+    }
+
+    @Test
+    void smoothLightingNormalizesInterpolatedNormalAndUsesTextureColor() {
+        BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+        image.setRGB(0, 0, BLUE);
+        material(RED, image, new Vector3f(0, 0, 1));
+        Vertex a = new Vertex(0, 0, 0, 1, new Vector2f(), new Vector3f(1, 0, 0));
+        Vertex b = new Vertex(4, 0, 0, 1, new Vector2f(), new Vector3f(0, 0, 1));
+        rasterizer.drawPixel(2, 0, a, b, b, 0.5f, 0.5f, 0);
+        int blue = (int) Math.round(255 * (0.2 + 0.8 / Math.sqrt(2)));
+        assertEquals(0xff000000 | blue, rasterizer.pixels()[2]);
     }
 
     @Test

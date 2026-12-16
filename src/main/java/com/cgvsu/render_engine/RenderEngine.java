@@ -2,6 +2,7 @@ package com.cgvsu.render_engine;
 
 import com.cgvsu.math.Matrix4f;
 import com.cgvsu.math.Vector2f;
+import com.cgvsu.math.Vector3f;
 import com.cgvsu.math.Vector4f;
 import com.cgvsu.model.Model;
 import com.cgvsu.model.Polygon;
@@ -21,13 +22,14 @@ public class RenderEngine {
     private final TriangleRasterizer rasterizer = new TriangleRasterizer();
     private WritableImage frame;
     private Matrix4f viewProjection;
+    private Vector3f light;
 
     public void render(GraphicsContext gc, Camera camera, List<Model> meshes, int width, int height,
                        int color, BufferedImage texture) {
         if (width <= 0 || height <= 0) return;
         beginFrame(camera, width, height);
         for (Model mesh : meshes) {
-            drawMesh(mesh, GraphicConveyor.rotateScaleTranslate(), color, texture);
+            drawMesh(mesh, GraphicConveyor.rotateScaleTranslate(), color, texture, true);
         }
         present(gc);
     }
@@ -36,11 +38,13 @@ public class RenderEngine {
     public void beginFrame(Camera camera, int width, int height) {
         rasterizer.beginFrame(width, height);
         viewProjection = camera.getProjectionMatrix().multiply(camera.getViewMatrix());
+        light = camera.getPosition().sub(camera.getTarget());
     }
 
-    public void drawMesh(Model mesh, Matrix4f model, int color, BufferedImage texture) {
+    public void drawMesh(Model mesh, Matrix4f model, int color, BufferedImage texture, boolean lit) {
         Matrix4f transform = viewProjection.multiply(model);
-        rasterizer.setMaterial(color, texture);
+        rasterizer.setMaterial(color, texture, lit ? light : null);
+        List<Vector3f> normals = MeshProcessor.worldNormals(mesh.normals, model);
         for (Polygon face : mesh.polygons) {
             List<Corner> corners = new ArrayList<>(3);
             for (int i = 0; i < 3; i++) {
@@ -48,7 +52,7 @@ public class RenderEngine {
                 Vector4f point = transform.multiply(new Vector4f(mesh.vertices.get(index), 1));
                 Vector2f uv = face.getTextureVertexIndices().isEmpty() ? null
                         : mesh.textureVertices.get(face.getTextureVertexIndices().get(i));
-                corners.add(new Corner(point, uv, null));
+                corners.add(new Corner(point, uv, normals.get(index)));
             }
             List<Corner> clipped = TriangleRasterizer.clipNear(corners);
             if (clipped.size() < 3) continue;

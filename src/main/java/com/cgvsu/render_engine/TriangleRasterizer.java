@@ -22,9 +22,11 @@ final class TriangleRasterizer {
     record Vertex(float x, float y, float z, float invW, Vector2f uv, Vector3f normal) {
     }
 
+    private static final float AMBIENT = 0.2f;
     private int baseColor;
     private BufferedImage texture;
     private int[] texels;
+    private Vector3f light;
     private int width;
     private int height;
     private float[] depth = new float[0];
@@ -45,13 +47,18 @@ final class TriangleRasterizer {
         Arrays.fill(depth, Float.POSITIVE_INFINITY);
     }
 
-    void setMaterial(int color, BufferedImage image) {
+    // Configure once per model. Normals and the direction towards the light share one space.
+    void setMaterial(int color, BufferedImage image, Vector3f direction) {
         baseColor = color;
         // Loaded textures are immutable. Decode once instead of allocating in getRGB per pixel.
         if (texture != image) {
             texture = image;
             texels = texture == null ? null : texture.getRGB(0, 0, texture.getWidth(), texture.getHeight(),
                     null, 0, texture.getWidth());
+        }
+        light = null;
+        if (direction != null && direction.length() > 0) {
+            light = direction.normalize();
         }
     }
 
@@ -143,7 +150,8 @@ final class TriangleRasterizer {
     private int shade(Vertex a, Vertex b, Vertex c, float alpha, float beta, float gamma) {
         int color = baseColor;
         boolean textured = texture != null && a.uv != null && b.uv != null && c.uv != null;
-        if (textured) {
+        boolean lit = light != null && a.normal != null && b.normal != null && c.normal != null;
+        if (textured || lit) {
             float wa = alpha * a.invW;
             float wb = beta * b.invW;
             float wc = gamma * c.invW;
@@ -151,10 +159,19 @@ final class TriangleRasterizer {
             if (!(sum > 0) || !Float.isFinite(sum)) {
                 return baseColor;
             }
-            float u = (wa * a.uv.x + wb * b.uv.x + wc * c.uv.x) / sum;
-            float v = (wa * a.uv.y + wb * b.uv.y + wc * c.uv.y) / sum;
-            if (Float.isFinite(u) && Float.isFinite(v)) {
-                color = sample(u, v);
+            if (textured) {
+                float u = (wa * a.uv.x + wb * b.uv.x + wc * c.uv.x) / sum;
+                float v = (wa * a.uv.y + wb * b.uv.y + wc * c.uv.y) / sum;
+                if (Float.isFinite(u) && Float.isFinite(v)) {
+                    color = sample(u, v);
+                }
+            }
+            if (lit) {
+                // The common denominator cancels when we normalize the interpolated normal.
+                float nx = wa * a.normal.x + wb * b.normal.x + wc * c.normal.x;
+                float ny = wa * a.normal.y + wb * b.normal.y + wc * c.normal.y;
+                float nz = wa * a.normal.z + wb * b.normal.z + wc * c.normal.z;
+                color = illuminate(color, nx, ny, nz);
             }
         }
         return color;
@@ -169,5 +186,19 @@ final class TriangleRasterizer {
         int tx = Math.round(repeat(u) * (texture.getWidth() - 1));
         int ty = Math.round((1 - repeat(v)) * (texture.getHeight() - 1));
         return texels[ty * texture.getWidth() + tx];
+    }
+
+    private int illuminate(int color, float nx, float ny, float nz) {
+        float length = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+        float diffuse = 0;
+        if (length > 0 && Float.isFinite(length)) {
+            float dot = (nx * light.x + ny * light.y + nz * light.z) / length;
+            diffuse = Math.max(0, Math.min(1, dot));
+        }
+        float brightness = AMBIENT + (1 - AMBIENT) * diffuse;
+        int r = Math.round(((color >> 16) & 255) * brightness);
+        int g = Math.round(((color >> 8) & 255) * brightness);
+        int b = Math.round((color & 255) * brightness);
+        return (color & 0xff000000) | (r << 16) | (g << 8) | b;
     }
 }

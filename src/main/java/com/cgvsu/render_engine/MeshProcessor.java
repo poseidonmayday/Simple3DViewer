@@ -1,9 +1,11 @@
 package com.cgvsu.render_engine;
 
+import com.cgvsu.math.Matrix4f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.model.Polygon;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class MeshProcessor {
@@ -65,6 +67,28 @@ public final class MeshProcessor {
             mesh.normals.set(i, unitOrZero(mesh.normals.get(i)));
         }
         return mesh;
+    }
+
+    static List<Vector3f> worldNormals(List<Vector3f> normals, Matrix4f model) {
+        Vector3f x = column(model, 0);
+        Vector3f y = column(model, 1);
+        Vector3f z = column(model, 2);
+        // The cofactor columns give the inverse transpose up to the determinant.
+        // Normalization removes its magnitude. Keep its sign for mirrored models.
+        Vector3f nx = y.cross(z);
+        Vector3f ny = z.cross(x);
+        Vector3f nz = x.cross(y);
+        float sign = x.dot(nx) < 0 ? -1 : 1;
+        List<Vector3f> result = new ArrayList<>(normals.size());
+        for (Vector3f n : normals) {
+            Vector3f direction = nx.scale(n.x).add(ny.scale(n.y)).add(nz.scale(n.z));
+            result.add(unitOrZero(direction).scale(sign));
+        }
+        return result;
+    }
+
+    private static Vector3f column(Matrix4f matrix, int i) {
+        return new Vector3f(matrix.get(0, i), matrix.get(1, i), matrix.get(2, i));
     }
 
     private static Vector3f unitOrZero(Vector3f v) {
