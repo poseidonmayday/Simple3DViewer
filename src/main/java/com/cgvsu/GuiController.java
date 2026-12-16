@@ -130,8 +130,8 @@ public class GuiController {
 
     @FXML private void handleCameraForward()  { moveCamera(0, 0, -1); }
     @FXML private void handleCameraBackward() { moveCamera(0, 0, 1); }
-    @FXML private void handleCameraLeft()     { moveCamera(1, 0, 0); }
-    @FXML private void handleCameraRight()    { moveCamera(-1, 0, 0); }
+    @FXML private void handleCameraLeft()     { moveCamera(-1, 0, 0); }
+    @FXML private void handleCameraRight()    { moveCamera(1, 0, 0); }
     @FXML private void handleCameraUp()       { moveCamera(0, 1, 0); }
     @FXML private void handleCameraDown()     { moveCamera(0, -1, 0); }
 }

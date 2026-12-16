@@ -21,8 +21,8 @@ public class GraphicConveyor {
             Vector3f up) {
 
         Vector3f resultZ = target.sub(eye).normalize();
-        Vector3f resultX = up.cross(resultZ).normalize();
-        Vector3f resultY = resultZ.cross(resultX).normalize();
+        Vector3f resultX = resultZ.cross(up).normalize();
+        Vector3f resultY = resultX.cross(resultZ).normalize();
 
         return new Matrix4f(new float[][]{
                 {resultX.x, resultX.y, resultX.z, -resultX.dot(eye)},

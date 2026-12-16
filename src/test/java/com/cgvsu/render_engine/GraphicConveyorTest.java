@@ -128,7 +128,7 @@ class GraphicConveyorTest {
                 mvp, new Vector3f(1, 1, 6)
         );
 
-        assertVector(-0.25f, 0.25f, 0.6875f, result);
+        assertVector(0.25f, 0.25f, 0.6875f, result);
     }
 
     private void assertVector(float x, float y, float z,

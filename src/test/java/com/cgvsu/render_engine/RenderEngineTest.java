@@ -21,12 +21,20 @@ class RenderEngineTest {
     private final Camera front = camera(0, 4);
 
     private static Camera camera(float x, float z) {
-        return new Camera(new Vector3f(x, 0, z), new Vector3f(), 1, 1, 0.1f, 100);
+        return new Camera(
+                new Vector3f(x, 0, z),
+                new Vector3f(),
+                1, 1, 0.1f, 100
+        );
     }
 
     private static Model quad(float left, float right, String indices) {
-        String obj = "v 1 1 " + left + "\nv -1 1 " + right + "\nv -1 -1 " + right + "\nv 1 -1 " + left
+        String obj = "v 1 1 " + left
+                + "\nv -1 1 " + right
+                + "\nv -1 -1 " + right
+                + "\nv 1 -1 " + left
                 + "\nvt 0 1\nvt 1 1\nvt 1 0\nvt 0 0\nf " + indices;
+
         return MeshProcessor.prepare(ObjReader.read(obj));
     }
 
@@ -46,16 +54,22 @@ class RenderEngineTest {
     void crossingSurfacesShareDepthAcrossModelsAndClearAtNextFrame() {
         Model a = plane(1, -1);
         Model b = plane(-1, 1);
+
         engine.beginFrame(front, WIDTH, WIDTH);
         draw(a, RED);
         draw(b, BLUE);
+
         int[] first = engine.pixels().clone();
-        assertEquals(RED, pixel(40, 50));
-        assertEquals(BLUE, pixel(60, 50));
+
+        assertEquals(RED, pixel(59, 50));
+        assertEquals(BLUE, pixel(39, 50));
+
         engine.beginFrame(front, WIDTH, WIDTH);
         draw(b, BLUE);
         draw(a, RED);
+
         assertArrayEquals(first, engine.pixels());
+
         engine.beginFrame(front, 7, 9);
         assertArrayEquals(new int[63], engine.pixels());
     }
@@ -63,40 +77,68 @@ class RenderEngineTest {
     @Test
     void clippedFaceSurvivesButFarAndBehindCameraFacesDisappear() {
         engine.beginFrame(front, WIDTH, WIDTH);
+
         draw(plane(-120, -120), RED);
         draw(plane(6, 6), BLUE);
-        assertArrayEquals(new int[WIDTH * WIDTH], engine.pixels());
+
+        assertArrayEquals(
+                new int[WIDTH * WIDTH],
+                engine.pixels()
+        );
+
         draw(plane(4.5f, 0), RED);
+
         assertEquals(RED, pixel(50, 50));
-        assertEquals(0, pixel(99, 50));
+        assertEquals(0, pixel(0, 50));
     }
 
     @Test
     void changingTheDiagonalOfATiltedTexturedQuadLeavesNoSeam() {
-        BufferedImage image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
+        BufferedImage image = new BufferedImage(
+                2, 2, BufferedImage.TYPE_INT_RGB
+        );
+
         image.setRGB(0, 0, RED);
         image.setRGB(1, 0, BLUE);
         image.setRGB(0, 1, WHITE);
         image.setRGB(1, 1, 0xff33bb55);
+
         engine.beginFrame(front, WIDTH, WIDTH);
-        engine.drawMesh(plane(1, -1), IDENTITY, WHITE, image, false);
+        engine.drawMesh(
+                plane(1, -1), IDENTITY, WHITE, image, false
+        );
+
         int[] original = engine.pixels().clone();
-        assertEquals(RED, pixel(40, 40));
-        assertEquals(BLUE, pixel(60, 40));
-        assertEquals(WHITE, pixel(40, 60));
-        assertEquals(0xff33bb55, pixel(60, 60));
+
+        assertEquals(RED, pixel(59, 40));
+        assertEquals(BLUE, pixel(39, 40));
+        assertEquals(WHITE, pixel(59, 60));
+        assertEquals(0xff33bb55, pixel(39, 60));
+
         engine.beginFrame(front, WIDTH, WIDTH);
-        engine.drawMesh(quad(1, -1, "2/2 3/3 4/4 1/1"), IDENTITY, WHITE, image, false);
+        engine.drawMesh(
+                quad(1, -1, "2/2 3/3 4/4 1/1"),
+                IDENTITY, WHITE, image, false
+        );
+
         assertArrayEquals(original, engine.pixels());
     }
 
     @Test
     void worldNormalsIgnoreTranslationAndFollowScaleAndReflection() {
         Matrix4f model = new Matrix4f(new float[][]{
-                {-2, 0, 0, 8}, {0, 3, 0, -3}, {0, 0, 1, 4}, {0, 0, 0, 1}
+                {-2, 0, 0, 8},
+                {0, 3, 0, -3},
+                {0, 0, 1, 4},
+                {0, 0, 0, 1}
         });
+
         Vector3f normal = new Vector3f(1, 0, 1).normalize();
-        Vector3f result = MeshProcessor.worldNormals(List.of(normal), model).get(0);
+
+        Vector3f result = MeshProcessor.worldNormals(
+                List.of(normal), model
+        ).get(0);
+
         assertEquals(1, result.length(), 1e-6);
         assertEquals(-1 / Math.sqrt(5), result.x, 1e-6);
         assertEquals(0, result.y, 1e-6);
