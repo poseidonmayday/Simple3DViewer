@@ -35,7 +35,7 @@ class RenderEngineTest {
     }
 
     private void draw(Model model, int color) {
-        engine.drawMesh(model, IDENTITY, color, null, false);
+        engine.drawMesh(model, IDENTITY, new RenderSettings(false, false, false, color), null);
     }
 
     private int pixel(int x, int y) {
@@ -78,15 +78,16 @@ class RenderEngineTest {
         image.setRGB(1, 0, BLUE);
         image.setRGB(0, 1, WHITE);
         image.setRGB(1, 1, 0xff33bb55);
+        RenderSettings settings = new RenderSettings(false, true, false, WHITE);
         engine.beginFrame(front, WIDTH, WIDTH);
-        engine.drawMesh(plane(1, -1), IDENTITY, WHITE, image, false);
+        engine.drawMesh(plane(1, -1), IDENTITY, settings, image);
         int[] original = engine.pixels().clone();
         assertEquals(RED, pixel(40, 40));
         assertEquals(BLUE, pixel(60, 40));
         assertEquals(WHITE, pixel(40, 60));
         assertEquals(0xff33bb55, pixel(60, 60));
         engine.beginFrame(front, WIDTH, WIDTH);
-        engine.drawMesh(quad(1, -1, "2/2 3/3 4/4 1/1"), IDENTITY, WHITE, image, false);
+        engine.drawMesh(quad(1, -1, "2/2 3/3 4/4 1/1"), IDENTITY, settings, image);
         assertArrayEquals(original, engine.pixels());
     }
 

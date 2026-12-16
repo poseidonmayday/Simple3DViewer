@@ -25,13 +25,13 @@ class TriangleRasterizerTest {
     }
 
     private void material(int color, BufferedImage image, Vector3f light) {
-        rasterizer.setMaterial(color, image, light);
+        rasterizer.setMaterial(new RenderSettings(false, true, true, color), image, light);
     }
 
     private void pixel(int x, int y, float depth, int color) {
         material(color, null, null);
         Vertex v = new Vertex(x, y, depth, 1, null, null);
-        rasterizer.drawPixel(x, y, v, v, v, 1, 0, 0);
+        rasterizer.drawPixel(x, y, v, v, v, 1, 0, 0, false);
     }
 
     @Test
@@ -58,7 +58,7 @@ class TriangleRasterizerTest {
         Vertex a = new Vertex(0, 0, -1, 1, null, null);
         Vertex b = new Vertex(4, 0, 1, 0.1f, null, null);
         Vertex c = new Vertex(0, 2, 1, 0.1f, null, null);
-        rasterizer.drawPixel(1, 1, a, b, c, 0.25f, 0.25f, 0.5f);
+        rasterizer.drawPixel(1, 1, a, b, c, 0.25f, 0.25f, 0.5f, false);
         pixel(1, 1, 0.6f, BLUE);
         assertEquals(RED, rasterizer.pixels()[6]);
         pixel(1, 1, 0.4f, BLUE);
@@ -102,8 +102,8 @@ class TriangleRasterizerTest {
         material(0, image, null);
         Vertex top = new Vertex(0, 0, 0, 1, new Vector2f(-1, 1), null);
         Vertex bottom = new Vertex(4, 2, 0, 1, new Vector2f(1.2f, 0), null);
-        rasterizer.drawPixel(0, 0, top, top, top, 1, 0, 0);
-        rasterizer.drawPixel(4, 2, bottom, bottom, bottom, 1, 0, 0);
+        rasterizer.drawPixel(0, 0, top, top, top, 1, 0, 0, false);
+        rasterizer.drawPixel(4, 2, bottom, bottom, bottom, 1, 0, 0, false);
         assertEquals(RED, rasterizer.pixels()[0]);
         assertEquals(BLUE, rasterizer.pixels()[14]);
     }
@@ -117,11 +117,11 @@ class TriangleRasterizerTest {
         Vertex b = new Vertex(4, 0, 0, 0.1f, new Vector2f(1, 0), null);
         Vertex c = new Vertex(0, 2, 0, 0.1f, new Vector2f(1, 1), null);
         material(BLUE, null, null);
-        rasterizer.drawPixel(0, 0, a, b, c, 1, 0, 0);
+        rasterizer.drawPixel(0, 0, a, b, c, 1, 0, 0, false);
         material(BLUE, image, null);
-        rasterizer.drawPixel(1, 1, a, b, c, 0.25f, 0.25f, 0.5f);
+        rasterizer.drawPixel(1, 1, a, b, c, 0.25f, 0.25f, 0.5f, false);
         Vertex noUV = new Vertex(2, 1, 0, 1, null, null);
-        rasterizer.drawPixel(2, 1, noUV, b, c, 1, 0, 0);
+        rasterizer.drawPixel(2, 1, noUV, b, c, 1, 0, 0, false);
         assertEquals(BLUE, rasterizer.pixels()[0]);
         assertEquals(RED, rasterizer.pixels()[6]);
         assertEquals(BLUE, rasterizer.pixels()[7]);
@@ -138,7 +138,7 @@ class TriangleRasterizerTest {
         BufferedImage[] textures = {first, second, null, first};
         for (int i = 0; i < textures.length; i++) {
             material(0xffffffff, textures[i], null);
-            rasterizer.drawPixel(i, 0, v, v, v, 1, 0, 0);
+            rasterizer.drawPixel(i, 0, v, v, v, 1, 0, 0, false);
         }
         assertArrayEquals(new int[]{RED, BLUE, 0xffffffff, RED}, rasterizer.pixels());
     }
@@ -150,7 +150,7 @@ class TriangleRasterizerTest {
                 new Vector3f(0, 0, -1), new Vector3f(0, 0, 1)};
         for (int i = 0; i < normals.length; i++) {
             Vertex v = new Vertex(i, 0, 0, 1, null, normals[i]);
-            rasterizer.drawPixel(i, 0, v, v, v, 1, 0, 0);
+            rasterizer.drawPixel(i, 0, v, v, v, 1, 0, 0, false);
             assertEquals(i == 3 ? RED : 0xff330000, rasterizer.pixels()[i]);
         }
     }
@@ -162,9 +162,31 @@ class TriangleRasterizerTest {
         material(RED, image, new Vector3f(0, 0, 1));
         Vertex a = new Vertex(0, 0, 0, 1, new Vector2f(), new Vector3f(1, 0, 0));
         Vertex b = new Vertex(4, 0, 0, 1, new Vector2f(), new Vector3f(0, 0, 1));
-        rasterizer.drawPixel(2, 0, a, b, b, 0.5f, 0.5f, 0);
+        rasterizer.drawPixel(2, 0, a, b, b, 0.5f, 0.5f, 0, false);
         int blue = (int) Math.round(255 * (0.2 + 0.8 / Math.sqrt(2)));
         assertEquals(0xff000000 | blue, rasterizer.pixels()[2]);
+    }
+
+    @Test
+    void eightSwitchCombinationsKeepFillIndependentOfOverlay() {
+        BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+        image.setRGB(0, 0, BLUE);
+        Vertex v = new Vertex(0, 0, 0, 1, new Vector2f(), new Vector3f(0, 0, -1));
+        for (int flags = 0; flags < 8; flags++) {
+            boolean mesh = (flags & 1) != 0;
+            boolean texture = (flags & 2) != 0;
+            boolean lighting = (flags & 4) != 0;
+            RenderSettings settings = new RenderSettings(mesh, texture, lighting, RED);
+            rasterizer.beginFrame(1, 1);
+            rasterizer.setMaterial(settings, image, new Vector3f(0, 0, 1));
+            rasterizer.drawPixel(0, 0, v, v, v, 1, 0, 0, false);
+            int expected = texture ? BLUE : RED;
+            if (lighting) {
+                expected = texture ? 0xff000033 : 0xff330000;
+            }
+            assertEquals(expected, rasterizer.pixels()[0], "flags = " + flags);
+            assertEquals(mesh, settings.drawMesh());
+        }
     }
 
     @Test
@@ -202,7 +224,7 @@ class TriangleRasterizerTest {
         Vertex c = new Vertex(0, 2, 0, 1, null, null);
         for (Vertex[] v : new Vertex[][]{{a, b, c}, {a, c, b}, {b, a, c}, {b, c, a}, {c, a, b}, {c, b, a}}) {
             rasterizer.beginFrame(5, 3);
-            rasterizer.drawTriangle(v[0], v[1], v[2]);
+            rasterizer.drawTriangle(v[0], v[1], v[2], true, true);
             assertArrayEquals(new int[]{RED, RED, RED, RED, RED, RED, RED, RED, 0, 0, RED, 0, 0, 0, 0}, rasterizer.pixels());
         }
     }
@@ -213,10 +235,10 @@ class TriangleRasterizerTest {
         Vertex b = new Vertex(5, -1, 0, 1, null, null);
         Vertex c = new Vertex(5, 3, 0, 1, null, null);
         Vertex d = new Vertex(-1, 3, 0, 1, null, null);
-        rasterizer.drawTriangle(a, a, c);
+        rasterizer.drawTriangle(a, a, c, true, true);
         assertArrayEquals(new int[15], rasterizer.pixels());
-        rasterizer.drawTriangle(a, b, c);
-        rasterizer.drawTriangle(c, d, a);
+        rasterizer.drawTriangle(a, b, c, true, true);
+        rasterizer.drawTriangle(c, d, a, true, true);
         for (int pixel : rasterizer.pixels()) assertEquals(RED, pixel);
     }
 
@@ -225,9 +247,32 @@ class TriangleRasterizerTest {
         Vertex a = new Vertex(0, 0.9f, 0, 1, null, null);
         Vertex b = new Vertex(4, 1, 0, 1, null, null);
         Vertex c = new Vertex(0, 1.1f, 0, 1, null, null);
-        rasterizer.drawTriangle(a, b, c);
+        rasterizer.drawTriangle(a, b, c, true, true);
         for (int i = 0; i < 15; i++) {
             assertEquals(i >= 5 && i < 10 ? RED : 0, rasterizer.pixels()[i]);
         }
+    }
+
+    @Test
+    void clippedFanShowsItsOutlineWithoutAnArtificialDiagonal() {
+        rasterizer.beginFrame(11, 11);
+        rasterizer.setMaterial(new RenderSettings(true, false, false, RED), null, null);
+        Vertex a = new Vertex(0.25f, 0.25f, 0, 1, null, null);
+        Vertex b = new Vertex(9.75f, 0.25f, 0, 1, null, null);
+        Vertex c = new Vertex(9.75f, 9.75f, 0, 1, null, null);
+        Vertex d = new Vertex(0.25f, 9.75f, 0, 1, null, null);
+        rasterizer.drawTriangle(a, b, c, true, false);
+        rasterizer.drawTriangle(a, c, d, false, true);
+        for (int y = 1; y <= 9; y++) {
+            for (int x = 1; x <= 9; x++) {
+                int color = rasterizer.pixels()[y * 11 + x];
+                assertNotEquals(0, color);
+                assertEquals(x > 1 && x < 9 && y > 1 && y < 9, color == RED);
+            }
+        }
+        pixel(5, 1, 0.5f, BLUE);
+        assertNotEquals(BLUE, rasterizer.pixels()[16]);
+        pixel(5, 1, -0.5f, BLUE);
+        assertEquals(BLUE, rasterizer.pixels()[16]);
     }
 }
