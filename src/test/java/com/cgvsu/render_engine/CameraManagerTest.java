@@ -112,4 +112,56 @@ class CameraManagerTest {
             assertEquals(0.2f * scale, cameras.active().getPosition().x, 1e-5f);
         }
     }
+
+    @Test
+    void fitsTransformedModel() {
+        CameraManager cameras = new CameraManager(camera(5));
+
+        Model model = new Model();
+
+        model.vertices.add(new Vector3f(-1, -2, 0));
+        model.vertices.add(new Vector3f(1, 2, 0));
+
+        model.getTransform().setScaling(2, 3, 1);
+
+        model.getTransform().setRotation(
+                0, 0, (float) Math.PI / 2
+        );
+
+        model.getTransform().setTranslation(10, -4, 3);
+
+        for (float aspect : new float[]{0.5f, 1, 2}) {
+            cameras.fit(model, aspect);
+
+            Camera fitted = cameras.active();
+
+            assertEquals(10, fitted.getTarget().x, 1e-5f);
+            assertEquals(-4, fitted.getTarget().y, 1e-5f);
+            assertEquals(3, fitted.getTarget().z, 1e-5f);
+
+            var matrix = fitted.getProjectionMatrix()
+                    .multiply(fitted.getViewMatrix());
+
+            Vector3f[] worldVertices = {
+                    new Vector3f(16, -6, 3),
+                    new Vector3f(4, -2, 3)
+            };
+
+            for (Vector3f vertex : worldVertices) {
+                Vector3f p =
+                        GraphicConveyor.multiplyMatrix4ByVector3(
+                                matrix, vertex
+                        );
+
+                assertTrue(Math.abs(p.x) <= 0.821f);
+                assertTrue(Math.abs(p.y) <= 0.821f);
+                assertTrue(Math.abs(p.z) < 1);
+            }
+        }
+
+        // Исходные вершины не должны измениться
+        assertEquals(-1, model.vertices.get(0).x, 1e-5f);
+        assertEquals(-2, model.vertices.get(0).y, 1e-5f);
+        assertEquals(0, model.vertices.get(0).z, 1e-5f);
+    }
 }
