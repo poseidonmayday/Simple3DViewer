@@ -46,6 +46,9 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.scene.control.Button;
 import javafx.scene.control.ListView;
+import javafx.scene.control.TextInputDialog;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 
 public class GuiController {
 
@@ -72,11 +75,15 @@ public class GuiController {
     private static class SceneModel {
         private final String name;
         private final Model source;
-        private final Model mesh;
+        private Model mesh;
 
         private SceneModel(String name, Model source) {
             this.name = name;
             this.source = source;
+            this.mesh = MeshProcessor.prepare(source);
+        }
+
+        private void rebuildMesh() {
             this.mesh = MeshProcessor.prepare(source);
         }
 
@@ -115,6 +122,7 @@ public class GuiController {
                 });
 
         initializeMouseControls();
+        initializeCameraKeyboardControls();
         anchorPane.widthProperty().addListener(event -> requestRender());
         anchorPane.heightProperty().addListener(event -> requestRender());
     }
@@ -149,6 +157,8 @@ public class GuiController {
             event.consume();
         });
     }
+
+
 
     @FXML
     private void requestRender() {
@@ -290,6 +300,149 @@ public class GuiController {
 
         int nextIndex = Math.min(index, sceneModels.size() - 1);
         modelList.getSelectionModel().select(nextIndex);
+        requestRender();
+    }
+
+    private SceneModel getSelectedSceneModel() {
+        return modelList.getSelectionModel().getSelectedItem();
+    }
+
+    private Integer askElementIndex(String title, String message, int maxIndex) {
+        TextInputDialog dialog = new TextInputDialog("1");
+
+        dialog.setTitle(title);
+        dialog.setHeaderText(message);
+        dialog.setContentText("Element number:");
+
+        dialog.initOwner(canvas.getScene().getWindow());
+
+        var result = dialog.showAndWait();
+
+        if (result.isEmpty()) {
+            return null;
+        }
+
+        try {
+            int number = Integer.parseInt(result.get().trim());
+
+            if (number < 1 || number > maxIndex) {
+                throw new NumberFormatException();
+            }
+
+            return number - 1;
+
+        } catch (NumberFormatException e) {
+            new Alert(
+                    Alert.AlertType.WARNING,
+                    "Enter a number from 1 to " + maxIndex + "."
+            ).showAndWait();
+
+            return null;
+        }
+    }
+
+    @FXML
+    private void removePolygon() {
+        SceneModel selected = getSelectedSceneModel();
+
+        if (selected == null) {
+            new Alert(
+                    Alert.AlertType.WARNING,
+                    "Select a model first."
+            ).showAndWait();
+            return;
+        }
+
+        int polygonCount = selected.source.polygons.size();
+
+        if (polygonCount == 0) {
+            new Alert(
+                    Alert.AlertType.INFORMATION,
+                    "The model has no polygons."
+            ).showAndWait();
+            return;
+        }
+
+        Integer index = askElementIndex(
+                "Remove Polygon",
+                "The model contains " + polygonCount + " polygons.",
+                polygonCount
+        );
+
+        if (index == null) {
+            return;
+        }
+
+        selected.source.polygons.remove((int) index);
+
+        rebuildSelectedModel(selected);
+    }
+
+    @FXML
+    private void removeVertex() {
+        SceneModel selected = getSelectedSceneModel();
+
+        if (selected == null) {
+            new Alert(
+                    Alert.AlertType.WARNING,
+                    "Select a model first."
+            ).showAndWait();
+            return;
+        }
+
+        int vertexCount = selected.source.vertices.size();
+
+        if (vertexCount == 0) {
+            new Alert(
+                    Alert.AlertType.INFORMATION,
+                    "The model has no vertices."
+            ).showAndWait();
+            return;
+        }
+
+        Integer index = askElementIndex(
+                "Remove Vertex",
+                "The model contains " + vertexCount + " vertices.",
+                vertexCount
+        );
+
+        if (index == null) {
+            return;
+        }
+
+        // Удаляем все полигоны, использующие эту вершину.
+        selected.source.polygons.removeIf(
+                polygon -> polygon.getVertexIndices().contains(index)
+        );
+
+        // Удаляем саму вершину.
+        selected.source.vertices.remove((int) index);
+
+        // Исправляем индексы оставшихся вершин.
+        for (var polygon : selected.source.polygons) {
+            var indices = polygon.getVertexIndices();
+
+            for (int i = 0; i < indices.size(); i++) {
+                int vertexIndex = indices.get(i);
+
+                if (vertexIndex > index) {
+                    indices.set(i, vertexIndex - 1);
+                }
+            }
+        }
+
+        rebuildSelectedModel(selected);
+    }
+
+    private void rebuildSelectedModel(SceneModel selected) {
+        selected.rebuildMesh();
+
+        sourceModel = selected.source;
+        mesh = selected.mesh;
+
+        openHint.setVisible(false);
+
+        fitModel();
         requestRender();
     }
 
@@ -589,4 +742,26 @@ public class GuiController {
     @FXML private void handleCameraRight()    { moveCamera(1, 0, 0); }
     @FXML private void handleCameraUp()       { moveCamera(0, 1, 0); }
     @FXML private void handleCameraDown()     { moveCamera(0, -1, 0); }
+
+    private void initializeCameraKeyboardControls() {
+        anchorPane.sceneProperty().addListener((observable, oldScene, newScene) -> {
+            if (newScene == null) {
+                return;
+            }
+
+            newScene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+                switch (event.getCode()) {
+                    case UP -> handleCameraForward();
+                    case DOWN -> handleCameraBackward();
+                    case LEFT -> handleCameraLeft();
+                    case RIGHT -> handleCameraRight();
+                    default -> {
+                        return;
+                    }
+                }
+
+                event.consume();
+            });
+        });
+    }
 }

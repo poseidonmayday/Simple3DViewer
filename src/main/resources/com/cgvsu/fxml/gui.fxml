@@ -42,24 +42,12 @@
             <MenuItem onAction="#addCamera" text="Add Camera"/>
             <MenuItem fx:id="removeCameraItem" onAction="#removeCamera" text="Remove Active Camera"/>
             <MenuItem mnemonicParsing="false" onAction="#handleCameraForward" text="Forward">
-                <accelerator>
-                    <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="UP" code="UP"/>
-                </accelerator>
             </MenuItem>
             <MenuItem mnemonicParsing="false" onAction="#handleCameraBackward" text="Backward">
-                <accelerator>
-                    <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="UP" code="DOWN"/>
-                </accelerator>
             </MenuItem>
             <MenuItem mnemonicParsing="false" onAction="#handleCameraLeft" text="Left">
-                <accelerator>
-                    <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="UP" code="LEFT"/>
-                </accelerator>
             </MenuItem>
             <MenuItem mnemonicParsing="false" onAction="#handleCameraRight" text="Right">
-                <accelerator>
-                    <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="UP" code="RIGHT"/>
-                </accelerator>
             </MenuItem>
             <MenuItem mnemonicParsing="false" onAction="#handleCameraUp" text="Up">
                 <accelerator>
@@ -90,6 +78,18 @@
 
         <Button text="Remove selected"
                 onAction="#removeSelectedModel"
+                maxWidth="Infinity"
+                style="-fx-background-color: #29485f; -fx-text-fill: white;"/>
+        <Label text="EDIT MODEL"
+               style="-fx-text-fill: #b6dce5; -fx-font-size: 13px; -fx-font-weight: bold;"/>
+
+        <Button text="Remove polygon"
+                onAction="#removePolygon"
+                maxWidth="Infinity"
+                style="-fx-background-color: #29485f; -fx-text-fill: white;"/>
+
+        <Button text="Remove vertex"
+                onAction="#removeVertex"
                 maxWidth="Infinity"
                 style="-fx-background-color: #29485f; -fx-text-fill: white;"/>
 
