@@ -27,6 +27,7 @@ import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
@@ -60,11 +61,48 @@ public class GuiController {
     private boolean fitPending;
     private boolean redrawPending;
 
+    private double lastMouseX;
+    private double lastMouseY;
+    private static final float ORBIT_SENSITIVITY = 0.01f;
+    private static final double ZOOM_SENSITIVITY = 0.0025;
+
     @FXML
     private void initialize() {
         refreshCameraMenu();
+        initializeMouseControls();
         anchorPane.widthProperty().addListener(event -> requestRender());
         anchorPane.heightProperty().addListener(event -> requestRender());
+    }
+
+    // Мышь управляет только активной камерой.
+    private void initializeMouseControls() {
+        canvas.setOnMousePressed(event -> {
+            if (event.getButton() != MouseButton.PRIMARY) return;
+            lastMouseX = event.getX();
+            lastMouseY = event.getY();
+        });
+
+        canvas.setOnMouseDragged(event -> {
+            if (mesh == null || !event.isPrimaryButtonDown()) return;
+            double dx = event.getX() - lastMouseX;
+            double dy = event.getY() - lastMouseY;
+            lastMouseX = event.getX();
+            lastMouseY = event.getY();
+
+            cameras.orbit((float) (-dx * ORBIT_SENSITIVITY),
+                    (float) (dy * ORBIT_SENSITIVITY));
+            requestRender();
+        });
+
+        canvas.setOnScroll(event -> {
+            if (mesh == null || event.getDeltaY() == 0) return;
+            double exponent = -event.getDeltaY() * ZOOM_SENSITIVITY;
+            // Ограничиваем изменение за одно событие колёсика.
+            exponent = Math.max(-0.7, Math.min(0.7, exponent));
+            cameras.zoom((float) Math.exp(exponent));
+            requestRender();
+            event.consume();
+        });
     }
 
     @FXML
