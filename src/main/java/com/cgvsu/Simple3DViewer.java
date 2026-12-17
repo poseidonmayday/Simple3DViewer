@@ -1,3 +1,4 @@
+
 package com.cgvsu;
 
 import javafx.application.Application;
@@ -13,11 +14,21 @@ public class Simple3DViewer extends Application {
 
     @Override
     public void start(Stage stage) throws IOException {
-        AnchorPane viewport = FXMLLoader.load(Objects.requireNonNull(getClass().getResource("fxml/gui.fxml")));
+        AnchorPane viewport = FXMLLoader.load(
+                Objects.requireNonNull(getClass().getResource("fxml/gui.fxml"))
+        );
 
         Scene scene = new Scene(viewport);
+
+        scene.getStylesheets().add(
+                Objects.requireNonNull(
+                        getClass().getResource("fxml/css/dark.css")
+                ).toExternalForm()
+        );
+
         stage.setMinWidth(1600);
         stage.setMinHeight(900);
+
         viewport.prefWidthProperty().bind(scene.widthProperty());
         viewport.prefHeightProperty().bind(scene.heightProperty());
 

@@ -61,6 +61,8 @@ public class GuiController {
     @FXML private Menu cameraList;
     @FXML private MenuItem removeCameraItem;
     @FXML private ListView<SceneModel> modelList;
+    @FXML private RadioMenuItem themeDark;
+    @FXML private RadioMenuItem themeLight;
 
     private final CameraManager cameras =
             new CameraManager(defaultCamera());
@@ -125,6 +127,32 @@ public class GuiController {
         initializeCameraKeyboardControls();
         anchorPane.widthProperty().addListener(event -> requestRender());
         anchorPane.heightProperty().addListener(event -> requestRender());
+    }
+
+    @FXML
+    private void setDarkTheme() {
+        applyTheme("dark.css");
+    }
+
+    @FXML
+    private void setLightTheme() {
+        applyTheme("light.css");
+    }
+
+    private void applyTheme(String themeFile) {
+        String resourcePath = "/com/cgvsu/fxml/css/" + themeFile;
+
+        var resource = getClass().getResource(resourcePath);
+
+        if (resource == null) {
+            throw new IllegalStateException(
+                    "Theme file not found: " + resourcePath
+            );
+        }
+
+        anchorPane.getScene().getStylesheets().setAll(
+                resource.toExternalForm()
+        );
     }
 
     // Мышь управляет только активной камерой.
