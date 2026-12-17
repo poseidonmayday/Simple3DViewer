@@ -248,8 +248,7 @@ public class GuiController {
 
             addModel(source, file.getName());
 
-        } catch (IOException | ObjReaderException |
-                 IllegalArgumentException e) {
+        } catch (IOException | IllegalArgumentException e) {
 
             new Alert(Alert.AlertType.ERROR,
                     e.getMessage()).showAndWait();
