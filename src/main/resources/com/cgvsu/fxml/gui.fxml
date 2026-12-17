@@ -1,22 +1,41 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.control.Label?>
 <?import javafx.scene.control.MenuBar?>
+<?import javafx.scene.control.CheckMenuItem?>
 <?import javafx.scene.control.Menu?>
 <?import javafx.scene.control.MenuItem?>
 <?import javafx.scene.input.KeyCodeCombination?>
 <?import javafx.scene.layout.AnchorPane?>
 <?import javafx.scene.canvas.Canvas?>
 
-<AnchorPane fx:id="anchorPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.GuiController">
-    <MenuBar>
+<AnchorPane fx:id="anchorPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.GuiController"
+            style="-fx-background-color: linear-gradient(to bottom, #192c42, #0b1423); -fx-base: #1c3046; -fx-accent: #216276; -fx-control-inner-background: #223b52;">
+    <MenuBar AnchorPane.leftAnchor="0" AnchorPane.rightAnchor="0" prefHeight="30">
         <Menu mnemonicParsing="false" text="File">
             <MenuItem mnemonicParsing="false" onAction="#onOpenModelMenuItemClick" text="Load Model">
             <accelerator>
                 <KeyCodeCombination alt="UP" control="DOWN" meta="UP" shift="UP" shortcut="UP" code="F"/>
             </accelerator>
             </MenuItem>
+            <MenuItem text="Load Texture" onAction="#loadTexture"/>
+        </Menu>
+        <Menu text="Model">
+            <MenuItem text="Transform..."
+                      onAction="#showTransformDialog"/>
+
+            <MenuItem text="Reset Transform"
+                      onAction="#resetTransform"/>
+        </Menu>
+        <Menu text="Rendering">
+            <CheckMenuItem onAction="#requestRender" fx:id="drawMesh" text="Mesh"/>
+            <CheckMenuItem onAction="#requestRender" fx:id="useTexture" text="Texture"/>
+            <CheckMenuItem onAction="#requestRender" fx:id="useLighting" text="Lighting" selected="true"/>
         </Menu>
         <Menu mnemonicParsing="false" text="Camera Options">
+            <Menu fx:id="cameraList" text="Active Camera"/>
+            <MenuItem onAction="#addCamera" text="Add Camera"/>
+            <MenuItem fx:id="removeCameraItem" onAction="#removeCamera" text="Remove Active Camera"/>
             <MenuItem mnemonicParsing="false" onAction="#handleCameraForward" text="Forward">
                 <accelerator>
                     <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="UP" code="UP"/>
@@ -47,8 +66,12 @@
                     <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="UP" code="S"/>
                 </accelerator>
             </MenuItem>
+            <MenuItem onAction="#fitModel" text="Fit Model"/>
         </Menu>
     </MenuBar>
 
     <Canvas fx:id="canvas" width="1600" height="870" AnchorPane.topAnchor="30.0"/>
+    <Label fx:id="openHint" text="Open an OBJ model    ·    Ctrl + F" alignment="CENTER" mouseTransparent="true"
+           style="-fx-text-fill: #b6dce5; -fx-font-size: 17px;"
+           AnchorPane.topAnchor="30" AnchorPane.bottomAnchor="0" AnchorPane.leftAnchor="0" AnchorPane.rightAnchor="0"/>
 </AnchorPane>

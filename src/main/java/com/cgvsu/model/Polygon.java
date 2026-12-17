@@ -21,12 +21,16 @@ public class Polygon {
     }
 
     public void setTextureVertexIndices(ArrayList<Integer> textureVertexIndices) {
-        assert textureVertexIndices.size() >= 3;
+        if (!textureVertexIndices.isEmpty() && textureVertexIndices.size() != vertexIndices.size()) {
+            throw new IllegalArgumentException("Expected one texture index per vertex or none.");
+        }
         this.textureVertexIndices = textureVertexIndices;
     }
 
     public void setNormalIndices(ArrayList<Integer> normalIndices) {
-        assert normalIndices.size() >= 3;
+        if (!normalIndices.isEmpty() && normalIndices.size() != vertexIndices.size()) {
+            throw new IllegalArgumentException("Expected one normal index per vertex or none.");
+        }
         this.normalIndices = normalIndices;
     }
 
