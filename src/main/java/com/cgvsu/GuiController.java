@@ -2,9 +2,11 @@ package com.cgvsu;
 
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
+import com.cgvsu.model.ModelExport;
 import com.cgvsu.model.ModelTransform;
 import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.objreader.ObjReaderException;
+import com.cgvsu.objwriter.ObjWriter;
 import com.cgvsu.render_engine.Camera;
 import com.cgvsu.render_engine.CameraManager;
 import com.cgvsu.render_engine.MeshProcessor;
@@ -56,6 +58,7 @@ public class GuiController {
 
     private final RenderEngine renderer = new RenderEngine();
 
+    private Model sourceModel;
     private Model mesh;
     private BufferedImage texture;
     private boolean fitPending;
@@ -198,8 +201,46 @@ public class GuiController {
 
     public void updateGeometry(Model source) {
         mesh = MeshProcessor.prepare(source);
+        sourceModel = source;
         openHint.setVisible(mesh.polygons.isEmpty());
         requestRender();
+    }
+
+    @FXML
+    private void saveOriginalModel() {
+        saveModel(false);
+    }
+
+    @FXML
+    private void saveTransformedModel() {
+        saveModel(true);
+    }
+
+    // Сохраняем исходные полигоны, а не треугольники рендерера.
+    private void saveModel(boolean applyTransform) {
+        if (sourceModel == null) {
+            new Alert(Alert.AlertType.WARNING,
+                    "Load a model first.").showAndWait();
+            return;
+        }
+
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(applyTransform ? "Save Transformed Model" : "Save Original Model");
+        chooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter("Model (*.obj)", "*.obj")
+        );
+        chooser.setInitialFileName(applyTransform ? "transformed.obj" : "original.obj");
+
+        File file = chooser.showSaveDialog(canvas.getScene().getWindow());
+        if (file == null) return;
+
+        try {
+            Model exportModel = ModelExport.forSaving(sourceModel, applyTransform);
+            Files.writeString(file.toPath(), ObjWriter.write(exportModel));
+        } catch (IOException | IllegalArgumentException | ArithmeticException e) {
+            new Alert(Alert.AlertType.ERROR,
+                    "Could not save model: " + e.getMessage()).showAndWait();
+        }
     }
 
     @FXML
