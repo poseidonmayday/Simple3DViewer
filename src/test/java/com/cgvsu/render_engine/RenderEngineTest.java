@@ -7,6 +7,7 @@ import com.cgvsu.objreader.ObjReader;
 import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -182,5 +183,39 @@ class RenderEngineTest {
         assertEquals(214, brightness(mesh, cameras.active(), IDENTITY));
         cameras.select(0);
         assertEquals(255, brightness(mesh, cameras.active(), IDENTITY));
+    }
+
+    @Test
+    void preparingEditedGeometryRebuildsNormalsAndClearsDeletedFaces() {
+        Model source = ObjReader.read("v 1 1 0\nv -1 1 0\nv -1 -1 0\nv 1 -1 0\nf 1 2 3 4");
+        assertEquals(255, brightness(MeshProcessor.prepare(source), front, IDENTITY));
+        source.vertices.get(0).z = 1;
+        source.vertices.get(3).z = 1;
+        int tilted = brightness(MeshProcessor.prepare(source), front, IDENTITY);
+        assertTrue(tilted > 51 && tilted < 255);
+        source.polygons.clear();
+        assertEquals(0, brightness(MeshProcessor.prepare(source), front, IDENTITY));
+        assertArrayEquals(new int[WIDTH * WIDTH], engine.pixels());
+    }
+
+    @Test
+    void allEightModesProduceDistinctFramesWithSameCoverage() {
+        BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+        image.setRGB(0, 0, BLUE);
+        Model mesh = plane(-1, 1);
+        int[][] frames = new int[8][];
+        for (int mode = 0; mode < 8; mode++) {
+            engine.beginFrame(front, WIDTH, WIDTH);
+            RenderSettings settings = new RenderSettings((mode & 1) != 0, (mode & 2) != 0, (mode & 4) != 0, RED);
+            engine.drawMesh(mesh, IDENTITY, settings, image);
+            frames[mode] = engine.pixels().clone();
+            for (int previous = 0; previous < mode; previous++) {
+                assertFalse(Arrays.equals(frames[previous], frames[mode]));
+            }
+            for (int i = 0; i < frames[mode].length; i++) {
+                assertEquals(frames[0][i] == 0, frames[mode][i] == 0);
+            }
+        }
+        assertEquals(RED, frames[0][50 * WIDTH + 50]);
     }
 }

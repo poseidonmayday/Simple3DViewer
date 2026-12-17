@@ -2,9 +2,11 @@ package com.cgvsu;
 
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
+import com.cgvsu.model.ModelExport;
 import com.cgvsu.model.ModelTransform;
 import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.objreader.ObjReaderException;
+import com.cgvsu.objwriter.ObjWriter;
 import com.cgvsu.render_engine.Camera;
 import com.cgvsu.render_engine.CameraManager;
 import com.cgvsu.render_engine.MeshProcessor;
@@ -27,6 +29,7 @@ import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
@@ -55,16 +58,54 @@ public class GuiController {
 
     private final RenderEngine renderer = new RenderEngine();
 
+    private Model sourceModel;
     private Model mesh;
     private BufferedImage texture;
     private boolean fitPending;
     private boolean redrawPending;
 
+    private double lastMouseX;
+    private double lastMouseY;
+    private static final float ORBIT_SENSITIVITY = 0.01f;
+    private static final double ZOOM_SENSITIVITY = 0.0025;
+
     @FXML
     private void initialize() {
         refreshCameraMenu();
+        initializeMouseControls();
         anchorPane.widthProperty().addListener(event -> requestRender());
         anchorPane.heightProperty().addListener(event -> requestRender());
+    }
+
+    // Мышь управляет только активной камерой.
+    private void initializeMouseControls() {
+        canvas.setOnMousePressed(event -> {
+            if (event.getButton() != MouseButton.PRIMARY) return;
+            lastMouseX = event.getX();
+            lastMouseY = event.getY();
+        });
+
+        canvas.setOnMouseDragged(event -> {
+            if (mesh == null || !event.isPrimaryButtonDown()) return;
+            double dx = event.getX() - lastMouseX;
+            double dy = event.getY() - lastMouseY;
+            lastMouseX = event.getX();
+            lastMouseY = event.getY();
+
+            cameras.orbit((float) (-dx * ORBIT_SENSITIVITY),
+                    (float) (dy * ORBIT_SENSITIVITY));
+            requestRender();
+        });
+
+        canvas.setOnScroll(event -> {
+            if (mesh == null || event.getDeltaY() == 0) return;
+            double exponent = -event.getDeltaY() * ZOOM_SENSITIVITY;
+            // Ограничиваем изменение за одно событие колёсика.
+            exponent = Math.max(-0.7, Math.min(0.7, exponent));
+            cameras.zoom((float) Math.exp(exponent));
+            requestRender();
+            event.consume();
+        });
     }
 
     @FXML
@@ -160,8 +201,46 @@ public class GuiController {
 
     public void updateGeometry(Model source) {
         mesh = MeshProcessor.prepare(source);
+        sourceModel = source;
         openHint.setVisible(mesh.polygons.isEmpty());
         requestRender();
+    }
+
+    @FXML
+    private void saveOriginalModel() {
+        saveModel(false);
+    }
+
+    @FXML
+    private void saveTransformedModel() {
+        saveModel(true);
+    }
+
+    // Сохраняем исходные полигоны, а не треугольники рендерера.
+    private void saveModel(boolean applyTransform) {
+        if (sourceModel == null) {
+            new Alert(Alert.AlertType.WARNING,
+                    "Load a model first.").showAndWait();
+            return;
+        }
+
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(applyTransform ? "Save Transformed Model" : "Save Original Model");
+        chooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter("Model (*.obj)", "*.obj")
+        );
+        chooser.setInitialFileName(applyTransform ? "transformed.obj" : "original.obj");
+
+        File file = chooser.showSaveDialog(canvas.getScene().getWindow());
+        if (file == null) return;
+
+        try {
+            Model exportModel = ModelExport.forSaving(sourceModel, applyTransform);
+            Files.writeString(file.toPath(), ObjWriter.write(exportModel));
+        } catch (IOException | IllegalArgumentException | ArithmeticException e) {
+            new Alert(Alert.AlertType.ERROR,
+                    "Could not save model: " + e.getMessage()).showAndWait();
+        }
     }
 
     @FXML

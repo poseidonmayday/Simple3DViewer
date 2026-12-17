@@ -19,6 +19,8 @@
             </accelerator>
             </MenuItem>
             <MenuItem text="Load Texture" onAction="#loadTexture"/>
+            <MenuItem text="Save Original Model" onAction="#saveOriginalModel"/>
+            <MenuItem text="Save Transformed Model" onAction="#saveTransformedModel"/>
         </Menu>
         <Menu text="Model">
             <MenuItem text="Transform..."
