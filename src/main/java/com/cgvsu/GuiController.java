@@ -42,6 +42,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
 
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.scene.control.Button;
+import javafx.scene.control.ListView;
+
 public class GuiController {
 
     @FXML private AnchorPane anchorPane;
@@ -52,6 +57,7 @@ public class GuiController {
     @FXML private CheckMenuItem useLighting;
     @FXML private Menu cameraList;
     @FXML private MenuItem removeCameraItem;
+    @FXML private ListView<SceneModel> modelList;
 
     private final CameraManager cameras =
             new CameraManager(defaultCamera());
@@ -60,6 +66,26 @@ public class GuiController {
 
     private Model sourceModel;
     private Model mesh;
+    private final ObservableList<SceneModel> sceneModels =
+            FXCollections.observableArrayList();
+
+    private static class SceneModel {
+        private final String name;
+        private final Model source;
+        private final Model mesh;
+
+        private SceneModel(String name, Model source) {
+            this.name = name;
+            this.source = source;
+            this.mesh = MeshProcessor.prepare(source);
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
     private BufferedImage texture;
     private boolean fitPending;
     private boolean redrawPending;
@@ -72,6 +98,22 @@ public class GuiController {
     @FXML
     private void initialize() {
         refreshCameraMenu();
+        modelList.setItems(sceneModels);
+
+        modelList.getSelectionModel()
+                .selectedItemProperty()
+                .addListener((observable, oldValue, newValue) -> {
+                    if (newValue != null) {
+                        sourceModel = newValue.source;
+                        mesh = newValue.mesh;
+                        fitModel();
+                    } else {
+                        sourceModel = null;
+                        mesh = null;
+                        requestRender();
+                    }
+                });
+
         initializeMouseControls();
         anchorPane.widthProperty().addListener(event -> requestRender());
         anchorPane.heightProperty().addListener(event -> requestRender());
@@ -119,14 +161,21 @@ public class GuiController {
     private void render() {
         redrawPending = false;
 
-        int width = (int) anchorPane.getWidth();
+        int width = (int) (anchorPane.getWidth() - 230);
         int height = (int) (anchorPane.getHeight() - canvas.getLayoutY());
 
-        if (mesh == null || width <= 0 || height <= 0) return;
+        if (width <= 0 || height <= 0) return;
 
         canvas.setWidth(width);
         canvas.setHeight(height);
 
+        canvas.getGraphicsContext2D().clearRect(
+                0, 0, width, height
+        );
+
+        if (sceneModels.isEmpty()) {
+            return;
+        }
         float aspect = (float) width / height;
 
         if (fitPending) {
@@ -144,10 +193,14 @@ public class GuiController {
                 0xff8ad9e2
         );
 
+        List<Model> meshes = sceneModels.stream()
+                .map(model -> model.mesh)
+                .toList();
+
         renderer.render(
                 canvas.getGraphicsContext2D(),
                 camera,
-                List.of(mesh),
+                meshes,
                 width,
                 height,
                 settings,
@@ -183,8 +236,7 @@ public class GuiController {
                 );
             }
 
-            updateGeometry(source);
-            fitModel();
+            addModel(source, file.getName());
 
         } catch (IOException | ObjReaderException |
                  IllegalArgumentException e) {
@@ -200,9 +252,44 @@ public class GuiController {
     }
 
     public void updateGeometry(Model source) {
-        mesh = MeshProcessor.prepare(source);
-        sourceModel = source;
-        openHint.setVisible(mesh.polygons.isEmpty());
+        addModel(source, "Model " + (sceneModels.size() + 1));
+    }
+
+    private void addModel(Model source, String name) {
+        SceneModel sceneModel = new SceneModel(name, source);
+
+        sceneModels.add(sceneModel);
+        modelList.getSelectionModel().select(sceneModel);
+
+        openHint.setVisible(false);
+        fitModel();
+        requestRender();
+    }
+
+    @FXML
+    private void removeSelectedModel() {
+        SceneModel selected = modelList.getSelectionModel()
+                .getSelectedItem();
+
+        if (selected == null) {
+            return;
+        }
+
+        int index = sceneModels.indexOf(selected);
+
+        sceneModels.remove(selected);
+
+        if (sceneModels.isEmpty()) {
+            modelList.getSelectionModel().clearSelection();
+            sourceModel = null;
+            mesh = null;
+            openHint.setVisible(true);
+            requestRender();
+            return;
+        }
+
+        int nextIndex = Math.min(index, sceneModels.size() - 1);
+        modelList.getSelectionModel().select(nextIndex);
         requestRender();
     }
 

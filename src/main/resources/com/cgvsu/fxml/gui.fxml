@@ -8,6 +8,9 @@
 <?import javafx.scene.input.KeyCodeCombination?>
 <?import javafx.scene.layout.AnchorPane?>
 <?import javafx.scene.canvas.Canvas?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.layout.VBox?>
 
 <AnchorPane fx:id="anchorPane" xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.GuiController"
             style="-fx-background-color: linear-gradient(to bottom, #192c42, #0b1423); -fx-base: #1c3046; -fx-accent: #216276; -fx-control-inner-background: #223b52;">
@@ -71,9 +74,35 @@
             <MenuItem onAction="#fitModel" text="Fit Model"/>
         </Menu>
     </MenuBar>
+    <VBox spacing="10"
+          prefWidth="230"
+          AnchorPane.topAnchor="30"
+          AnchorPane.bottomAnchor="0"
+          AnchorPane.leftAnchor="0"
+          style="-fx-background-color: #15283c; -fx-padding: 12;">
 
-    <Canvas fx:id="canvas" width="1600" height="870" AnchorPane.topAnchor="30.0"/>
+        <Label text="SCENE"
+               style="-fx-text-fill: #b6dce5; -fx-font-size: 15px; -fx-font-weight: bold;"/>
+
+        <ListView fx:id="modelList"
+                  VBox.vgrow="ALWAYS"
+                  style="-fx-background-color: #223b52;"/>
+
+        <Button text="Remove selected"
+                onAction="#removeSelectedModel"
+                maxWidth="Infinity"
+                style="-fx-background-color: #29485f; -fx-text-fill: white;"/>
+
+    </VBox>
+
+    <Canvas fx:id="canvas"
+            width="1370"
+            height="870"
+            AnchorPane.topAnchor="30"
+            AnchorPane.bottomAnchor="0"
+            AnchorPane.leftAnchor="230"
+            AnchorPane.rightAnchor="0"/>
     <Label fx:id="openHint" text="Open an OBJ model    ·    Ctrl + F" alignment="CENTER" mouseTransparent="true"
            style="-fx-text-fill: #b6dce5; -fx-font-size: 17px;"
-           AnchorPane.topAnchor="30" AnchorPane.bottomAnchor="0" AnchorPane.leftAnchor="0" AnchorPane.rightAnchor="0"/>
+           AnchorPane.topAnchor="30" AnchorPane.bottomAnchor="0" AnchorPane.leftAnchor="230" AnchorPane.rightAnchor="0"/>
 </AnchorPane>
