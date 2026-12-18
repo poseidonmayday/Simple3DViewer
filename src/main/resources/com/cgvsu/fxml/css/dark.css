@@ -1,0 +1,83 @@
+.root {
+    -fx-background-color: linear-gradient(to bottom, #192c42, #0b1423);
+    -fx-base: #1c3046;
+    -fx-accent: #216276;
+    -fx-control-inner-background: #223b52;
+    -fx-text-fill: #b6dce5;
+}
+
+.menu-bar {
+    -fx-background-color: #152436;
+}
+
+.menu-bar .label {
+    -fx-text-fill: #b6dce5;
+}
+
+.menu-item .label {
+    -fx-text-fill: #b6dce5;
+}
+
+.context-menu {
+    -fx-background-color: #152436;
+    -fx-border-color: #29485f;
+}
+
+.side-panel {
+    -fx-background-color: #15283c;
+    -fx-padding: 12;
+}
+
+.section-title {
+    -fx-text-fill: #b6dce5;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.model-list {
+    -fx-background-color: #223b52;
+    -fx-control-inner-background: #223b52;
+    -fx-border-color: #29485f;
+}
+
+.model-list .list-cell {
+    -fx-background-color: #223b52;
+    -fx-text-fill: #d5e8ed;
+}
+
+.model-list .list-cell:filled:selected {
+    -fx-background-color: #216276;
+    -fx-text-fill: white;
+}
+
+.model-list .list-cell:filled:hover {
+    -fx-background-color: #29485f;
+}
+
+.action-button {
+    -fx-background-color: #29485f;
+    -fx-text-fill: white;
+    -fx-background-radius: 5;
+    -fx-cursor: hand;
+}
+
+.action-button:hover {
+    -fx-background-color: #35617c;
+}
+
+.action-button:pressed {
+    -fx-background-color: #216276;
+}
+
+.open-hint {
+    -fx-text-fill: #b6dce5;
+    -fx-font-size: 17px;
+}
+
+.canvas {
+    -fx-background-color: #0b1423;
+}
+
+.label {
+    -fx-text-fill: #b6dce5;
+}
