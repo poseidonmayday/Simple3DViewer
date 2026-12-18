@@ -78,6 +78,15 @@ public class ObjReader {
             final ArrayList<String> wordsInLineWithoutToken,
             int lineInd
     ) {
+        if (wordsInLineWithoutToken.size() != 3) {
+            throw new ObjReaderException(
+                    wordsInLineWithoutToken.size() < 3
+                            ? "Too few vertex arguments."
+                            : "Too many vertex arguments.",
+                    lineInd
+            );
+        }
+
         try {
             float x = Float.parseFloat(wordsInLineWithoutToken.get(0));
             float y = Float.parseFloat(wordsInLineWithoutToken.get(1));
@@ -87,8 +96,6 @@ public class ObjReader {
 
         } catch (NumberFormatException e) {
             throw new ObjReaderException("Failed to parse float value.", lineInd);
-        } catch (IndexOutOfBoundsException e) {
-            throw new ObjReaderException("Too few vertex arguments.", lineInd);
         }
     }
 
